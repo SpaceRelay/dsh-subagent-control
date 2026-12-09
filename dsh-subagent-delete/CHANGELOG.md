@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.1 — 2026-12-09
+
+Version bump only, to verify the tag-driven release workflow. No code changes.
+
 ## 0.1.0 — 2026-12-08
 
 First release.

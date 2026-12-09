@@ -1,6 +1,6 @@
 {
   "name": "dsh-subagent-delete",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Delete one subagent at a time from the conversation header: its session files move to a local trash you can restore from, and the header count follows. · 逐个删除子代理，移入本机回收站可恢复，会话头部的计数随磁盘同步",
   "license": "MIT",
   "author": {
