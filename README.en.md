@@ -6,7 +6,7 @@
 
 > English | [中文](README.md)
 
-This repository holds five packages, each installed on its own. You are reading the first one: the subagent tools for agents. The other four are listed under Related plugins below.
+This repository holds six packages, each installed on its own. You are reading the first one: the subagent tools for agents. The other five are listed under Related plugins below.
 
 In DSH an agent can hand part of the work to another agent; the one that takes it is called a subagent. This plugin lets the agent that handed the work out see those subagents, send them another line, and stop them.
 
@@ -61,8 +61,9 @@ Turn them on one by one under **Settings → Plugins → Installed → `dsh-suba
 - [dsh-human-wait](https://github.com/SpaceRelay/dsh-subagent-control/tree/main/human-wait) — stop the 120-second run limit from expiring while DSH waits for your answer, plan review or approval
 - [dsh-find-session](https://github.com/SpaceRelay/dsh-subagent-control/tree/main/dsh-find-session) — find text in the conversation or across every session
 - [dsh-subagent-route](https://github.com/SpaceRelay/dsh-subagent-control/tree/main/subagent-route) — send a subagent to another provider or model from any conversation, and move one that is already running
+- [dsh-subagent-delete](https://github.com/SpaceRelay/dsh-subagent-control/tree/main/dsh-subagent-delete) — delete the subagents you do not want one at a time, into a local trash you can restore from, with the header count following
 
-They each do one thing, so they are four separate packages: install the one you want. None of them come with this package.
+They each do one thing, so they are five separate packages: install the one you want. None of them come with this package.
 
 ## FAQ
 
