@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.0.14 — 2026-12-09
+
+The "Delegation budget" component absorbs the outcome reader: one switch, one tool.
+
+- **`subagent_budget` now also reports why each subagent stopped.** It reads each subagent's own
+  session log (read-only) and maps the last turn's end reason: completed, stopped by you, stopped
+  by its parent, stopped at shutdown, stopped by a hook, blocked before its next step, out of
+  output tokens, failed with the provider error code and message, or interrupted mid-turn. The
+  counting half is unchanged and always covers the whole subtree; the new `subagent_id`, `scope`,
+  `include_completed` and `limit` parameters only narrow the outcome rows.
+- **The separate outcome component is gone.** Its panel row ("Subagent outcomes") and its
+  `subagent_outcome` tool no longer exist; everything it did lives in `subagent_budget`. The panel
+  row is renamed "Delegation budget & outcomes" (委派预算与停因). Two optional components remain:
+  Wait for subagents and Delegation budget & outcomes, both off by default.
+- The component now also needs the `sessionPersistence` service; if that service is unavailable
+  the component fails to load instead of reporting half a result.
+- The core module shares its calling-agent check with the components (`components/shared.js`)
+  instead of carrying a second copy. No external dependency is added — the only imports are
+  package-relative.
+
 ## 1.0.13 — 2026-12-09
 
 - **`list_subagents` can show which channel and model each subagent is on.** When

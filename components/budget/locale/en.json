@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "Delegation budget",
-    "description": "Read-only view of the delegation budget: depth limit, deepest level, agents per level, and running versus not-running counts."
+    "title": "Delegation budget & outcomes",
+    "description": "Read-only view of the delegation budget — depth limit, deepest level, agents per level, running versus not-running counts — plus why each subagent below you stopped, read from its own session log."
   }
 }

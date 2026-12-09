@@ -25,13 +25,13 @@ Each listing line is `id  status  "label"  provider/model  depth=`; `status` com
 - **`send_subagent_message` reaches any agent in the same tree.** That is the service rule as of 0.2.2, and the plugin does not widen it; the shipped `send_message` does the same thing, addressed by name.
 - **`interrupt_subagent` reaches descendants**, so any ancestor can also stop a grandchild.
 - **Every failure names its cause**: no calling agent, unknown id, or an id that is not yours.
-- **No config, no storage.** The bundle writes nothing and reads nothing outside the three services.
+- **No config, no storage.** The three core tools read only those three services and write nothing; the optional components additionally read session logs read-only, see below.
 
 ## Compatibility
 
 - DSH with the `tools`, `subagents` and `agents` services (0.2.x and later).
 - Node `^22.19.0 || >=24.0.0`.
-- **Zero dependencies** — no runtime dependency, no peer dependency, not a single `import`. The tools are plain tool-table objects with explicit JSON Schemas, so they install and behave identically from npm or from a linked checkout.
+- **Zero external dependencies** — no runtime dependency, no peer dependency, no bare-specifier import; the only imports are package-relative helpers (`components/shared.js`). The tools are plain tool-table objects with explicit JSON Schemas, so they install and behave identically from npm or from a linked checkout.
 
 ## Name collisions
 
@@ -45,12 +45,14 @@ Through the plugin panel / market, or with `plugin_manager install_bundle`. From
 
 ## The two optional components
 
-Two extra tools ship as **separate components**, each with its own row and switch in the plugin panel (Wait for subagents, Delegation budget). Both start disabled; turning one on registers exactly one tool.
+Two extra tools ship as **separate components**, each with its own row and switch in the plugin panel (Wait for subagents, Delegation budget & outcomes). Both start disabled; turning one on registers exactly one tool.
 
 | Component | Tool | What it does | Risk |
 | --- | --- | --- | --- |
 | Wait for subagents | `wait_subagents` | Wait for the whole subtree (bounded by `timeout_seconds`) instead of ending your turn first | blocks up to the timeout |
-| Delegation budget | `subagent_budget` | Read-only report: depth limit, how deep the tree goes, running/inactive counts | none |
+| Delegation budget & outcomes | `subagent_budget` | Read-only report: depth limit, how deep the tree goes, how many sit on each level, running/inactive counts, plus why each subagent stopped. Outcome rows can be narrowed with `subagent_id`, `scope`, `include_completed`, `limit` | reads session logs read-only, see below |
+
+The counting half of "Delegation budget & outcomes" comes from `ctx.subagents.listDescendants()` and always covers the whole subtree; the outcome half opens each subagent's own session log through `sessionPersistence.open(id, 'read')` and takes the last turn's end reason (completed, who stopped it, error code, and so on). The narrowing parameters only affect the outcome rows. This component therefore also injects `sessionPersistence`: if that service is unavailable the whole component fails to load. It writes nothing and never starts, stops or messages anything.
 
 ## Tests
 
@@ -58,4 +60,4 @@ Two extra tools ship as **separate components**, each with its own row and switc
 npm test    # node test/smoke.mjs && node test/smoke-extras.mjs
 ```
 
-Coverage: registry shape, projection and rendering, the parameters of the three service calls, the error when there is no calling agent, and that each of the two components mounts alone and registers exactly one tool.
+Coverage: registry shape, projection and rendering, the parameters of the three service calls, the error when there is no calling agent, the outcome projection over every session-log end shape, and that each of the two components mounts alone and registers exactly one tool.
