@@ -36,9 +36,11 @@ export const name = 'dsh-subagent-route'
 
 /**
  * `llm` checks a route before it is handed to the subagent service;
- * `subagents` starts the child; `tools` publishes the two tools below.
+ * `subagents` starts the child and lists the tree it lives in; `agents`
+ * hands out the live child whose model can be switched; `tools` publishes
+ * the tools below.
  */
-export const inject = ['tools', 'subagents', 'llm']
+export const inject = ['tools', 'subagents', 'llm', 'agents']
 
 /** The in-process provider the official `subagent` tool uses. */
 const SUBAGENT_PROVIDER = 'spawn'
@@ -226,6 +228,207 @@ async function probeUnlistedModel(llm, provider, model, signal) {
   }
 }
 
+/**
+ * The rows of the tree below the caller, without the diagnostic ones.
+ * @param {object} ctx
+ * @param {object} caller
+ * @param {AbortSignal} signal
+ * @returns {Promise<object[]>}
+ */
+async function childRows(ctx, caller, signal) {
+  const rows = await ctx.subagents.listDescendants(caller.id, signal)
+  if (!Array.isArray(rows)) return []
+  return rows.filter((row) => row !== null && typeof row === 'object' && (row.kind === undefined || row.kind === 'child'))
+}
+
+/**
+ * How a row is addressed: the path list_subagents shows when the host gives
+ * one, otherwise the label, otherwise the session id.
+ * @param {object} row
+ * @returns {string}
+ */
+function displayNameOf(row) {
+  if (typeof row?.path === 'string' && row.path !== '') return row.path
+  if (typeof row?.label === 'string' && row.label !== '') return row.label
+  return String(row?.id ?? '')
+}
+
+/**
+ * Find one subagent in the tree below the caller. The tree is the permission
+ * boundary, exactly as it is for the other tools here: a name or an id from
+ * somewhere else cannot match.
+ * @param {object} ctx
+ * @param {object} caller
+ * @param {string} wanted
+ * @param {AbortSignal} signal
+ * @returns {Promise<object>}
+ */
+async function findTreeRow(ctx, caller, wanted, signal) {
+  const rows = await childRows(ctx, caller, signal)
+  const hit = rows.find((row) => row.id === wanted)
+    ?? rows.find((row) => row.path === wanted)
+    ?? rows.find((row) => typeof row.path === 'string' && row.path.split('/').at(-1) === wanted)
+    ?? rows.find((row) => row.label === wanted)
+  if (hit === undefined) {
+    const known = rows.map((row) => displayNameOf(row)).join(', ')
+    const hint = known === '' ? '' : ` (known: ${known})`
+    throw new Error(`no subagent named "${wanted}" is below this conversation${hint}; run list_subagents to see the ones you started`)
+  }
+  return hit
+}
+
+/**
+ * The live agent behind a just-started activation. The host may hand back the
+ * child id; otherwise the tree is asked for the name it just created.
+ * @param {object} ctx
+ * @param {object} caller
+ * @param {object} started
+ * @param {AbortSignal} signal
+ * @returns {Promise<object | undefined>}
+ */
+async function resolveStartedChild(ctx, caller, started, signal) {
+  const direct = started?.childId ?? started?.id
+  if (typeof direct === 'string' && direct !== '') {
+    const agent = ctx.agents?.get?.(direct)
+    if (agent !== undefined && agent !== null) return agent
+  }
+  const name = typeof started?.name === 'string' ? started.name : ''
+  if (name === '') return undefined
+  try {
+    const row = await findTreeRow(ctx, caller, name, signal)
+    return ctx.agents?.get?.(row.id)
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * Split a "provider/model" string. Everything before the first slash is the
+ * provider id, so a model id may contain slashes of its own.
+ * @param {unknown} value
+ * @returns {{ provider: string, model: string } | undefined}
+ */
+function parseRemapTo(value) {
+  if (typeof value !== 'string') return undefined
+  const trimmed = value.trim()
+  if (trimmed === '') return undefined
+  const cut = trimmed.indexOf('/')
+  const provider = cut <= 0 ? '' : trimmed.slice(0, cut).trim()
+  const model = cut <= 0 ? '' : trimmed.slice(cut + 1).trim()
+  if (provider === '' || model === '') {
+    throw new Error(`remap_to must look like "provider/model" (got "${trimmed}")`)
+  }
+  return { provider, model }
+}
+
+/** @param {{ provider?: string, model?: string }} route */
+function routePair(route) {
+  const pair = {}
+  if (typeof route?.provider === 'string' && route.provider !== '') pair.provider = route.provider
+  if (typeof route?.model === 'string' && route.model !== '') pair.model = route.model
+  return pair
+}
+
+/** @param {{ provider?: string, model?: string }} route */
+function routeText(route) {
+  const pair = routePair(route)
+  return `${pair.provider ?? 'unknown'}/${pair.model ?? 'unknown'}`
+}
+
+/**
+ * The route a live agent is on right now.
+ * @param {object} agent
+ * @returns {Promise<{ provider?: string, model?: string, reasoningEffort?: string }>}
+ */
+async function readRoute(agent) {
+  const current = await agent.model.current()
+  const route = routePair(current)
+  if (typeof current?.reasoningEffort === 'string' && current.reasoningEffort !== '') {
+    route.reasoningEffort = current.reasoningEffort
+  }
+  return route
+}
+
+/**
+ * The single place that moves a live subagent to another route. The switch
+ * tool and subagent_route with remap_to both come through here, so the
+ * allow-list, the provider preflight and the read-back check are never skipped.
+ * @param {object} ctx
+ * @param {object} config
+ * @param {object} target a live agent, from ctx.agents.get()
+ * @param {{ provider: string, model: string, reasoningEffort?: string }} requested
+ * @param {AbortSignal} signal
+ * @param {string} displayName
+ * @returns {Promise<{ name: string, changed: boolean, previous: object, current: object }>}
+ */
+async function applyRouteToChild(ctx, config, target, requested, signal, displayName) {
+  const live = normalizeConfig(config)
+  const { provider, model } = requested
+  const reasoningEffort = requested.reasoningEffort
+
+  if (live.allowedModels.length > 0) {
+    const allowed = live.allowedModels.some((route) => route.provider === provider && route.model === model)
+    if (!allowed) {
+      const list = live.allowedModels.map((route) => `${route.provider}/${route.model}`).join(', ')
+      throw new Error(`route "${provider}/${model}" is not in this plugin's allow-list (allowed: ${list})`)
+    }
+  }
+
+  const modelApi = target?.model
+  if (modelApi === undefined || modelApi === null
+    || typeof modelApi.current !== 'function' || typeof modelApi.select !== 'function') {
+    throw new Error(`subagent ${displayName} does not expose a switchable model, so its route cannot be changed`)
+  }
+
+  const previous = await readRoute(target)
+  await preflightRoute(ctx.llm, previous, { provider, model, reasoningEffort }, signal)
+  signal.throwIfAborted()
+
+  // The same rule a spawn follows: a different model gets its own default
+  // effort, while an unchanged route keeps the effort it already has.
+  const routeChanged = previous.provider !== provider || previous.model !== model
+  const effort = reasoningEffort ?? (routeChanged ? undefined : previous.reasoningEffort)
+
+  if (!routeChanged && effort === previous.reasoningEffort) {
+    return { name: displayName, changed: false, previous: routePair(previous), current: { provider, model } }
+  }
+
+  await modelApi.select({
+    provider,
+    model,
+    ...(effort === undefined ? {} : { reasoningEffort: effort }),
+  })
+
+  // A route that did not stick is a failure, not a success with a warning: say
+  // so instead of pretending the child moved.
+  const now = await readRoute(target)
+  if (now.provider !== provider || now.model !== model) {
+    throw new Error(`asked ${displayName} to move to ${provider}/${model}, but it still reports ${routeText(now)}; nothing was changed`)
+  }
+  return { name: displayName, changed: true, previous: routePair(previous), current: routePair(now) }
+}
+
+const ROUTE_PAIR = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    provider: { type: 'string' },
+    model: { type: 'string' },
+  },
+}
+
+const SWITCH_OUTPUT = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['name', 'changed', 'previous', 'current'],
+  properties: {
+    name: { type: 'string' },
+    changed: { type: 'boolean' },
+    previous: ROUTE_PAIR,
+    current: ROUTE_PAIR,
+  },
+}
+
 const ACTIVATION_OUTPUT = {
   type: 'object',
   additionalProperties: false,
@@ -337,6 +540,10 @@ export function apply(ctx, config) {
           type: 'string',
           description: 'Optional working directory for the subagent. Defaults to this conversation\'s directory.',
         },
+        remap_to: {
+          type: 'string',
+          description: 'Optional "provider/model" to move the new subagent onto right after it starts. Its first step still runs on provider/model; from its next step on it uses this route. Fails the whole call when the move does not stick.',
+        },
       },
     },
     output: {
@@ -365,6 +572,11 @@ export function apply(ctx, config) {
 
       const rawEffort = args.reasoning_effort
       const reasoningEffort = typeof rawEffort === 'string' && rawEffort.trim() !== '' ? rawEffort.trim() : undefined
+
+      // Parse the remap before anything is started, so a malformed string costs
+      // nothing. Whether the route is reachable is only known once the child
+      // exists, and that failure is reported as a spawn failure below.
+      const remap = parseRemapTo(args.remap_to)
 
       if (live.allowedModels.length > 0) {
         const allowed = live.allowedModels.some((route) => route.provider === provider && route.model === model)
@@ -404,6 +616,19 @@ export function apply(ctx, config) {
       })
 
       logger.info(`started ${started.name} on ${provider}/${model}`)
+
+      // A remap that does not stick is a failed spawn, not a warning: the caller
+      // asked for this route, and a child running somewhere else would answer on
+      // a channel the caller never chose.
+      if (remap !== undefined) {
+        const child = await resolveStartedChild(ctx, parent, started, exec.signal)
+        if (child === undefined) {
+          throw new Error(`started subagent ${started.name}, but it could not be found afterwards, so remap_to ${remap.provider}/${remap.model} was not applied`)
+        }
+        const moved = await applyRouteToChild(ctx, config, child, remap, exec.signal, started.name)
+        logger.info(`remapped ${moved.name} to ${moved.current.provider}/${moved.current.model}`)
+      }
+
       return { kind: 'activation', name: started.name }
     },
   })
@@ -512,5 +737,87 @@ export function apply(ctx, config) {
     },
   })
 
-  logger.info('subagent_route and list_routes are available')
+  ctx.tools.register({
+    name: 'switch_subagent_model',
+    description:
+      'Move a subagent that already exists onto a different provider or model, without restarting it and without losing what it has done so far. ' +
+      'The change takes effect on its next step, never in the middle of the step it is running now. ' +
+      'Pass the subagent by the name list_subagents shows. The subagent must be below this conversation, and the route must be one this plugin allows. ' +
+      'Use list_routes to see what provider and model ids exist.',
+    parameters: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['name', 'provider', 'model'],
+      properties: {
+        name: {
+          type: 'string',
+          description: 'The subagent to move, as list_subagents shows it: its path, its label, or its session id.',
+        },
+        provider: {
+          type: 'string',
+          description: 'LLM provider id to move it to, exactly as list_routes reports it.',
+        },
+        model: {
+          type: 'string',
+          description: 'Model id within that provider, exactly as list_routes reports it.',
+        },
+        reasoning_effort: {
+          type: 'string',
+          description: 'Reasoning effort id for the new model. Omit to use that model\'s default effort.',
+        },
+      },
+    },
+    output: {
+      schema: SWITCH_OUTPUT,
+      render: (args, value) => [{
+        type: 'text',
+        text: value.changed
+          ? `moved ${value.name} from ${routeText(value.previous)} to ${routeText(value.current)}; it applies on its next step`
+          : `${value.name} was already on ${routeText(value.current)}; nothing changed`,
+      }],
+      presentationMeta: (_args, value) => ({ kind: 'switch', name: value.name, changed: value.changed }),
+    },
+    isConcurrencySafe: () => true,
+    async execute(args, exec) {
+      const caller = exec.agent
+      if (caller === undefined) {
+        throw new Error('switch_subagent_model requires a calling agent (exec.agent was undefined)')
+      }
+
+      const wanted = typeof args.name === 'string' ? args.name.trim() : ''
+      if (wanted === '') throw new Error('switch_subagent_model needs a non-empty name')
+      const provider = typeof args.provider === 'string' ? args.provider.trim() : ''
+      if (provider === '') throw new Error('switch_subagent_model needs a non-empty provider')
+      const model = typeof args.model === 'string' ? args.model.trim() : ''
+      if (model === '') throw new Error('switch_subagent_model needs a non-empty model')
+
+      const rawEffort = args.reasoning_effort
+      const reasoningEffort = typeof rawEffort === 'string' && rawEffort.trim() !== '' ? rawEffort.trim() : undefined
+
+      // The tree below the caller is the permission boundary: a name or id that
+      // belongs to someone else's subagent simply is not in this list.
+      const row = await findTreeRow(ctx, caller, wanted, exec.signal)
+      const target = ctx.agents?.get?.(row.id)
+      if (target === undefined || target === null) {
+        throw new Error(`subagent ${displayNameOf(row)} is not loaded right now, so its model cannot be switched; it starts again on the route it was created with`)
+      }
+
+      const result = await applyRouteToChild(
+        ctx,
+        config,
+        target,
+        { provider, model, ...(reasoningEffort === undefined ? {} : { reasoningEffort }) },
+        exec.signal,
+        displayNameOf(row),
+      )
+
+      logger.info(result.changed
+        ? `moved ${result.name} to ${result.current.provider}/${result.current.model}`
+        : `${result.name} was already on ${result.current.provider}/${result.current.model}`)
+
+      return result
+    },
+  })
+
+  logger.info('subagent_route, list_routes and switch_subagent_model are available')
 }

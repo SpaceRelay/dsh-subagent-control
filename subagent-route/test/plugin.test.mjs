@@ -10,7 +10,7 @@ const load = () => import(pathToFileURL(join(root, 'index.js')).href)
 
 /**
  * A stand-in for the host context: only the services `apply` actually touches.
- * @param {{ subagents?: object, llm?: object }} parts
+ * @param {{ subagents?: object, llm?: object, agents?: object }} parts
  */
 function fakeHost(parts = {}) {
   const tools = new Map()
@@ -21,6 +21,7 @@ function fakeHost(parts = {}) {
       run({ settings: { configure() {} } })
     },
     effect: (fn) => fn(),
+    get: (name) => (name === 'llm' ? ctx.llm : undefined),
     tools: {
       register(definition) {
         tools.set(definition.name, definition)
@@ -29,6 +30,7 @@ function fakeHost(parts = {}) {
     },
     subagents: parts.subagents ?? fakeSubagents(),
     llm: parts.llm ?? fakeLlm(),
+    agents: parts.agents ?? fakeAgents(),
   }
   return { ctx, tools }
 }
@@ -43,6 +45,41 @@ function fakeSubagents(overrides = {}) {
       started.push(spec)
       return { name: spec.name ?? 'agent-1', childId: 'child-1', dispose() {} }
     },
+    async listDescendants() {
+      return []
+    },
+    ...overrides,
+  }
+}
+
+/**
+ * Live agents by session id. Each one records the selections written to it and
+ * can be told to ignore them, which is how a route that did not stick is faked.
+ */
+function fakeAgents(overrides = {}) {
+  const live = new Map()
+  const make = (id, route, options = {}) => {
+    let current = { ...route }
+    const writes = []
+    const agent = {
+      id,
+      writes,
+      model: {
+        current: () => ({ ...current }),
+        select(selection) {
+          writes.push(selection)
+          if (options.ignoreSelect === true) return
+          current = { ...selection }
+        },
+      },
+    }
+    live.set(id, agent)
+    return agent
+  }
+  return {
+    live,
+    make,
+    get: (id) => live.get(id),
     ...overrides,
   }
 }
@@ -165,8 +202,9 @@ test('apply publishes both tools', async () => {
   const { apply } = await load()
   const { ctx, tools } = fakeHost()
   apply(ctx, { allowedModels: [] })
-  assert.deepEqual([...tools.keys()].sort(), ['list_routes', 'subagent_route'])
+  assert.deepEqual([...tools.keys()].sort(), ['list_routes', 'subagent_route', 'switch_subagent_model'])
   assert.deepEqual(tools.get('subagent_route').parameters.required, ['description', 'prompt', 'provider', 'model'])
+  assert.deepEqual(tools.get('switch_subagent_model').parameters.required, ['name', 'provider', 'model'])
 })
 
 test('subagent_route checks the route before it starts anything', async () => {
@@ -335,4 +373,258 @@ test('the tool output renders a readable line per activation', async () => {
   apply(ctx, {})
   const rendered = tools.get('subagent_route').output.render(GOOD_ARGS, { kind: 'activation', name: 'agent-1' })
   assert.deepEqual(rendered, [{ type: 'text', text: 'started subagent agent-1 on beta/model-y' }])
+})
+
+/* ------------------------------------------------- switch_subagent_model */
+
+/** A tree with one loaded child, addressed the way list_subagents shows it. */
+function treeWithChild(route = { provider: 'alpha', model: 'model-x', reasoningEffort: 'max' }, options = {}) {
+  const agents = fakeAgents()
+  agents.make('child-1', route, options)
+  const subagents = fakeSubagents({
+    async listDescendants() {
+      return [{ kind: 'child', id: 'child-1', mode: 'continuable', label: 'worker', path: 'lead/worker', depth: 1, parentId: 'lead' }]
+    },
+  })
+  return { agents, subagents }
+}
+
+test('switch_subagent_model moves a loaded subagent and reports both routes', async () => {
+  const { apply } = await load()
+  const { agents, subagents } = treeWithChild()
+  const llm = fakeLlm()
+  const { ctx, tools } = fakeHost({ agents, subagents, llm })
+  apply(ctx, {})
+
+  const result = await tools.get('switch_subagent_model').execute(
+    { name: 'lead/worker', provider: 'beta', model: 'model-y' },
+    exec(),
+  )
+
+  assert.deepEqual(result, {
+    name: 'lead/worker',
+    changed: true,
+    previous: { provider: 'alpha', model: 'model-x' },
+    current: { provider: 'beta', model: 'model-y' },
+  })
+  // The route the child actually recorded is the new one.
+  assert.deepEqual(agents.get('child-1').model.current(), { provider: 'beta', model: 'model-y' })
+  // The new model was checked with the provider before anything was written.
+  assert.deepEqual(llm.calls[0], { provider: 'beta', model: 'model-y' })
+})
+
+test('switch_subagent_model accepts the label and the bare session id too', async () => {
+  const { apply } = await load()
+  for (const name of ['worker', 'child-1']) {
+    const { agents, subagents } = treeWithChild()
+    const { ctx, tools } = fakeHost({ agents, subagents })
+    apply(ctx, {})
+    const result = await tools.get('switch_subagent_model').execute({ name, provider: 'beta', model: 'model-y' }, exec())
+    assert.equal(result.changed, true, name)
+  }
+})
+
+test('switch_subagent_model does nothing when the route is already the one asked for', async () => {
+  const { apply } = await load()
+  const { agents, subagents } = treeWithChild()
+  const { ctx, tools } = fakeHost({ agents, subagents })
+  apply(ctx, {})
+
+  const result = await tools.get('switch_subagent_model').execute(
+    { name: 'lead/worker', provider: 'alpha', model: 'model-x' },
+    exec(),
+  )
+  assert.equal(result.changed, false)
+  // Nothing was written to the session, so the route does not change at all.
+  assert.deepEqual(agents.get('child-1').writes, [])
+})
+
+test('switch_subagent_model keeps the effort when only the effort changes', async () => {
+  const { apply } = await load()
+  const { agents, subagents } = treeWithChild()
+  const { ctx, tools } = fakeHost({ agents, subagents })
+  apply(ctx, {})
+
+  await tools.get('switch_subagent_model').execute(
+    { name: 'lead/worker', provider: 'alpha', model: 'model-x', reasoning_effort: 'low' },
+    exec(),
+  )
+  assert.deepEqual(agents.get('child-1').writes, [{ provider: 'alpha', model: 'model-x', reasoningEffort: 'low' }])
+})
+
+test('switch_subagent_model drops the old effort when the model changes', async () => {
+  const { apply } = await load()
+  const { agents, subagents } = treeWithChild()
+  const { ctx, tools } = fakeHost({ agents, subagents })
+  apply(ctx, {})
+
+  await tools.get('switch_subagent_model').execute({ name: 'lead/worker', provider: 'beta', model: 'model-y' }, exec())
+  // The old effort belonged to the old model; the new one starts on its own default.
+  assert.deepEqual(agents.get('child-1').writes, [{ provider: 'beta', model: 'model-y' }])
+})
+
+test('switch_subagent_model refuses a route outside the allow-list', async () => {
+  const { apply } = await load()
+  const { agents, subagents } = treeWithChild()
+  const { ctx, tools } = fakeHost({ agents, subagents })
+  apply(ctx, { allowedModels: [{ provider: 'alpha', model: 'model-x' }] })
+
+  await assert.rejects(
+    () => tools.get('switch_subagent_model').execute({ name: 'lead/worker', provider: 'beta', model: 'model-y' }, exec()),
+    /is not in this plugin's allow-list/,
+  )
+  assert.deepEqual(agents.get('child-1').writes, [])
+})
+
+test('switch_subagent_model refuses a subagent that is not below this conversation', async () => {
+  const { apply } = await load()
+  const { agents, subagents } = treeWithChild()
+  const { ctx, tools } = fakeHost({ agents, subagents })
+  apply(ctx, {})
+
+  await assert.rejects(
+    () => tools.get('switch_subagent_model').execute({ name: 'someone-elses-child', provider: 'beta', model: 'model-y' }, exec()),
+    /no subagent named "someone-elses-child" is below this conversation/,
+  )
+})
+
+test('switch_subagent_model refuses a subagent that is not loaded right now', async () => {
+  const { apply } = await load()
+  const agents = fakeAgents() // nothing live
+  const subagents = fakeSubagents({
+    async listDescendants() {
+      return [{ kind: 'child', id: 'child-1', mode: 'continuable', label: 'worker', path: 'lead/worker', depth: 1 }]
+    },
+  })
+  const { ctx, tools } = fakeHost({ agents, subagents })
+  apply(ctx, {})
+
+  await assert.rejects(
+    () => tools.get('switch_subagent_model').execute({ name: 'lead/worker', provider: 'beta', model: 'model-y' }, exec()),
+    /is not loaded right now/,
+  )
+})
+
+test('switch_subagent_model reports a switch that did not stick instead of pretending', async () => {
+  const { apply } = await load()
+  const { agents, subagents } = treeWithChild(undefined, { ignoreSelect: true })
+  const { ctx, tools } = fakeHost({ agents, subagents })
+  apply(ctx, {})
+
+  await assert.rejects(
+    () => tools.get('switch_subagent_model').execute({ name: 'lead/worker', provider: 'beta', model: 'model-y' }, exec()),
+    /asked lead\/worker to move to beta\/model-y, but it still reports alpha\/model-x/,
+  )
+})
+
+test('switch_subagent_model says so when it has no calling agent', async () => {
+  const { apply } = await load()
+  const { ctx, tools } = fakeHost()
+  apply(ctx, {})
+  await assert.rejects(
+    () => tools.get('switch_subagent_model').execute({ name: 'x', provider: 'beta', model: 'model-y' }, { signal: { throwIfAborted() {} } }),
+    /requires a calling agent/,
+  )
+})
+
+test('switch_subagent_model renders both outcomes', async () => {
+  const { apply } = await load()
+  const { ctx, tools } = fakeHost()
+  apply(ctx, {})
+  const tool = tools.get('switch_subagent_model')
+
+  const moved = tool.output.render({}, {
+    name: 'lead/worker', changed: true,
+    previous: { provider: 'alpha', model: 'model-x' },
+    current: { provider: 'beta', model: 'model-y' },
+  })
+  assert.match(moved[0].text, /moved lead\/worker from alpha\/model-x to beta\/model-y; it applies on its next step/)
+
+  const same = tool.output.render({}, {
+    name: 'lead/worker', changed: false,
+    previous: { provider: 'alpha', model: 'model-x' },
+    current: { provider: 'alpha', model: 'model-x' },
+  })
+  assert.match(same[0].text, /was already on alpha\/model-x; nothing changed/)
+})
+
+/* --------------------------------------------------------------- remap_to */
+
+test('subagent_route applies remap_to to the child it just started', async () => {
+  const { apply } = await load()
+  const agents = fakeAgents()
+  agents.make('child-1', { provider: 'beta', model: 'model-y' })
+  const subagents = fakeSubagents({
+    async startActivation(spec) {
+      subagents.started.push(spec)
+      return { name: 'agent-1', childId: 'child-1', dispose() {} }
+    },
+    async listDescendants() {
+      return [{ kind: 'child', id: 'child-1', mode: 'continuable', label: 'agent-1', path: 'lead/agent-1', depth: 1 }]
+    },
+  })
+  const { ctx, tools } = fakeHost({ agents, subagents })
+  apply(ctx, {})
+
+  const result = await tools.get('subagent_route').execute(
+    { ...GOOD_ARGS, remap_to: 'alpha/model-x' },
+    exec(),
+  )
+  assert.deepEqual(result, { kind: 'activation', name: 'agent-1' })
+  assert.deepEqual(agents.get('child-1').model.current(), { provider: 'alpha', model: 'model-x' })
+})
+
+test('subagent_route rejects a malformed remap_to before starting anything', async () => {
+  const { apply } = await load()
+  const subagents = fakeSubagents()
+  const { ctx, tools } = fakeHost({ subagents })
+  apply(ctx, {})
+
+  await assert.rejects(
+    () => tools.get('subagent_route').execute({ ...GOOD_ARGS, remap_to: 'no-slash' }, exec()),
+    /remap_to must look like "provider\/model"/,
+  )
+  assert.equal(subagents.started.length, 0)
+})
+
+test('subagent_route fails the whole call when remap_to does not stick', async () => {
+  const { apply } = await load()
+  const agents = fakeAgents()
+  agents.make('child-1', { provider: 'beta', model: 'model-y' }, { ignoreSelect: true })
+  const subagents = fakeSubagents({
+    async startActivation(spec) {
+      subagents.started.push(spec)
+      return { name: 'agent-1', childId: 'child-1', dispose() {} }
+    },
+    async listDescendants() {
+      return [{ kind: 'child', id: 'child-1', mode: 'continuable', label: 'agent-1', path: 'lead/agent-1', depth: 1 }]
+    },
+  })
+  const { ctx, tools } = fakeHost({ agents, subagents })
+  apply(ctx, {})
+
+  await assert.rejects(
+    () => tools.get('subagent_route').execute({ ...GOOD_ARGS, remap_to: 'alpha/model-x' }, exec()),
+    /asked agent-1 to move to alpha\/model-x, but it still reports beta\/model-y/,
+  )
+})
+
+test('subagent_route says so when the child cannot be found for remap_to', async () => {
+  const { apply } = await load()
+  const subagents = fakeSubagents({
+    async startActivation(spec) {
+      subagents.started.push(spec)
+      return { name: 'agent-1', dispose() {} } // no childId
+    },
+    async listDescendants() {
+      return []
+    },
+  })
+  const { ctx, tools } = fakeHost({ subagents })
+  apply(ctx, {})
+
+  await assert.rejects(
+    () => tools.get('subagent_route').execute({ ...GOOD_ARGS, remap_to: 'alpha/model-x' }, exec()),
+    /could not be found afterwards/,
+  )
 })

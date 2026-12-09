@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.0.3 — 2026-12-09
+
+- **New tool `switch_subagent_model`.** A subagent that is already running can be moved onto another
+  provider or model without restarting it and without losing the work it has done. It answers to a
+  name, a path or a session id. The change is written as a `model/selection` session event, so it
+  lands on the subagent's next step rather than the next conversation — measured on a real child,
+  whose second step already went out on the new provider with the reasoning level unchanged.
+- **New optional argument `remap_to` on `subagent_route`.** `"provider/model"` to move the child onto
+  right after it starts. Measured on a two-step task: step 1 still ran on the route named by
+  `provider`/`model`, step 2 on the new one.
+- A target that is not loaded is refused with `is not loaded right now, so its model cannot be
+  switched`. A parked subagent is restored from its own `agentOptions` snapshot and a session event
+  cannot change that snapshot, so the tool says so instead of reporting a move that did not happen.
+- The allow-list now governs both tools, not only `subagent_route`.
+- Wording corrected against what the host actually does. The description promised a `model changed`
+  line in the conversation; that line is installed by the host but was not observed in a subagent,
+  so the promise is gone. "Next turn" became "next step", which is what was measured.
+- 37 unit tests and 13 client tests, all green.
+
 ## 1.0.2 — 2026-11-24
 
 - The preflight description now matches what it actually rejects. Both the tool description and the
