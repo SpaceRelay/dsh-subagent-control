@@ -34,6 +34,8 @@ Once it is installed, one `list_subagents` call returns a line per subagent:
 
 Left to right: the id, the current status, the task in quotes, and the depth. `depth=1` is one you started, `depth=2` is one it started. `running` means a turn is executing; `inactive` only means no turn is running at this moment, not that the subagent is gone, and a message wakes it.
 
+If `dsh-subagent-route` is installed as well, each line also carries the provider and model it is on, so you can decide whether to move it.
+
 Messaging and stopping are simpler still: `send_subagent_message` takes an id and one sentence, `interrupt_subagent` takes just the id, and they return a message id and whether the request was accepted.
 
 ## Install
@@ -58,7 +60,7 @@ Turn them on one by one under **Settings → Plugins → Installed → `dsh-suba
 - [dsh-team-limits](https://github.com/SpaceRelay/dsh-subagent-control/tree/main/team-limits) — set the Agent Team task limit and whether new sessions start with teams on
 - [dsh-human-wait](https://github.com/SpaceRelay/dsh-subagent-control/tree/main/human-wait) — stop the 120-second run limit from expiring while DSH waits for your answer, plan review or approval
 - [dsh-find-session](https://github.com/SpaceRelay/dsh-subagent-control/tree/main/dsh-find-session) — find text in the conversation or across every session
-- [dsh-subagent-route](https://github.com/SpaceRelay/dsh-subagent-control/tree/main/subagent-route) — send a subagent to another provider or model, from any conversation
+- [dsh-subagent-route](https://github.com/SpaceRelay/dsh-subagent-control/tree/main/subagent-route) — send a subagent to another provider or model from any conversation, and move one that is already running
 
 They each do one thing, so they are four separate packages: install the one you want. None of them come with this package.
 

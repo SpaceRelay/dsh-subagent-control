@@ -37,6 +37,7 @@ const CHILD_ITEM = {
     id: { type: 'string' },
     label: { type: 'string' },
     status: { type: 'string', enum: ['running', 'inactive'] },
+    route: { type: 'string' },
     parent: { type: 'string' },
     depth: { type: 'number' },
   },
@@ -69,18 +70,37 @@ function statusOf(agents, id) {
   return agents.get(id)?.status === 'running' ? 'running' : 'inactive'
 }
 
+/**
+ * The provider and model a live subagent is on right now, as one string, or
+ * undefined when it is not loaded. Reading this never changes anything.
+ */
+function routeOf(agents, id) {
+  try {
+    const current = agents.get(id)?.model?.current?.()
+    if (current === null || typeof current !== 'object') return undefined
+    const { provider, model } = current
+    if (typeof provider !== 'string' || provider === '') return undefined
+    if (typeof model !== 'string' || model === '') return undefined
+    return `${provider}/${model}`
+  } catch {
+    return undefined
+  }
+}
+
 /** One catalog row to one model-visible entry; one-shot children are omitted. */
-function project(agents, entry, position) {
+function project(agents, entry, position, withRoute) {
   const at = position === undefined ? {} : { parent: position.parentId, depth: position.depth }
   if (entry.kind === 'diagnostic') {
     return { kind: 'diagnostic', id: entry.id, reason: entry.reason, ...at }
   }
   if (entry.mode !== 'continuable') return undefined
+  const route = withRoute ? routeOf(agents, entry.id) : undefined
   return {
     kind: 'child',
     id: entry.id,
     label: entry.label,
     status: statusOf(agents, entry.id),
+    ...(route === undefined ? {} : { route }),
     ...at,
   }
 }
@@ -91,7 +111,8 @@ function renderEntry(entry) {
     return `[${entry.reason}] ${entry.id}${at}`
   }
   const depth = entry.depth === undefined ? '' : `  depth=${entry.depth}`
-  return `${entry.id}  ${entry.status}  ${JSON.stringify(entry.label)}${depth}`
+  const route = entry.route === undefined ? '' : `  ${entry.route}`
+  return `${entry.id}  ${entry.status}  ${JSON.stringify(entry.label)}${route}${depth}`
 }
 
 export function apply(ctx) {
@@ -131,7 +152,10 @@ export function apply(ctx) {
       const caller = requireAgent(exec, 'list_subagents')
       const rows = await ctx.subagents.listDescendants(caller.id, exec.signal)
       const scope = args.scope ?? 'children'
-      const emit = (row) => project(ctx.agents, row, row)
+      // The route is only worth showing when the plugin that can change it is
+      // installed; without it the extra column would be noise.
+      const withRoute = ctx.get('llm') !== undefined
+      const emit = (row) => project(ctx.agents, row, row, withRoute)
       return rows
         .filter((row) => scope === 'descendants' || row.depth === 1)
         .map(emit)

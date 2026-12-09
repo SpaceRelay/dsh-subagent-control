@@ -16,7 +16,7 @@ As of DSH 0.2.2 the Agent Team bundle no longer registers tools with the shipped
 | `send_subagent_message` | `subagent_id`, `message` (both required) | `ctx.subagents.sendMessage()` |
 | `interrupt_subagent` | `subagent_id` (required) | `ctx.subagents.interrupt()` with ancestor authority |
 
-Each listing line is `id  status  "label"  depth=`; `status` comes from `ctx.agents.get(id)?.status === 'running'`.
+Each listing line is `id  status  "label"  provider/model  depth=`; `status` comes from `ctx.agents.get(id)?.status === 'running'`. The route column only appears when `dsh-subagent-route` is installed too: it is detected with `ctx.get('llm')`, which adds no dependency, and the column is simply absent when that returns nothing.
 
 ## Behaviour and limits
 

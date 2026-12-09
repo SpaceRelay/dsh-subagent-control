@@ -34,6 +34,8 @@ DSH 里，智能体可以把一部分活交给另一个智能体去做，被派�
 
 从左往右是：id、当前状态、引号里它正在做的任务、深度。`depth=1` 是你直接派出去的，`depth=2` 是它再派出去的。`running` 表示正在跑；`inactive` 只表示这一刻没有回合在执行，不是子代理没了，发条消息就能唤醒。
 
+要是你另外装了 `dsh-subagent-route`，每行中间还会多出一段它现在用的渠道和模型，方便你决定要不要给它换一个。
+
 补话和打断更简单：`send_subagent_message` 给一个 id 和一句话，`interrupt_subagent` 只给一个 id，分别返回一条消息 id 和这次请求是否被接受。
 
 ## 安装
@@ -58,7 +60,7 @@ DSH 里，智能体可以把一部分活交给另一个智能体去做，被派�
 - [dsh-team-limits](https://github.com/SpaceRelay/dsh-subagent-control/tree/main/team-limits) —— 调 Agent Team 的任务数上限，以及新会话是否默认开启团队协作
 - [dsh-human-wait](https://github.com/SpaceRelay/dsh-subagent-control/tree/main/human-wait) —— 等你的回答、审阅计划或批准请求时，不让 120 秒的运行限时把它判成超时
 - [dsh-find-session](https://github.com/SpaceRelay/dsh-subagent-control/tree/main/dsh-find-session) —— 会话内 / 跨会话关键词查找
-- [dsh-subagent-route](https://github.com/SpaceRelay/dsh-subagent-control/tree/main/subagent-route) —— 在任何一个对话里，把子代理派到别的渠道或别的模型上
+- [dsh-subagent-route](https://github.com/SpaceRelay/dsh-subagent-control/tree/main/subagent-route) —— 在任何一个对话里，把子代理派到别的渠道或别的模型上；已经派出去的也能中途换
 
 它们各有各的用途，所以是四个独立的包，要单独安装，不会跟着本包装上。
 
