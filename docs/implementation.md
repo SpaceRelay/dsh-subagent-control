@@ -16,7 +16,7 @@ DSH 0.2.2 起，Agent Team 不再往成员作用域里注册同名工具，成�
 | `send_subagent_message` | `subagent_id`、`message`（必填） | `ctx.subagents.sendMessage()` |
 | `interrupt_subagent` | `subagent_id`（必填） | `ctx.subagents.interrupt()`，带祖先权限 |
 
-输出行格式 `id  状态  "标签"  depth=`；状态来自 `ctx.agents.get(id)?.status === 'running'`。
+输出行格式 `id  状态  "标签"  渠道/模型  depth=`；状态来自 `ctx.agents.get(id)?.status === 'running'`。渠道和模型那一列只在 `dsh-subagent-route` 也在时出现：判断方式是不注入依赖地 `ctx.get('llm')`，拿不到就照旧输出，所以本包对那个插件没有硬依赖。
 
 ## 行为与边界
 

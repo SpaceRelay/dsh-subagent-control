@@ -180,6 +180,39 @@ try {
 }
 check(noAgent, 'list: rejects a caller with no agent')
 
+/* The route column appears only when the plugin that can change it is present. */
+const routedRegistered = new Map()
+apply({
+  tools: { register: (definition) => routedRegistered.set(definition.name, definition) },
+  agents: {
+    get: (id) => ({
+      id,
+      status: 'idle',
+      model: { current: () => ({ provider: 'alpha', model: 'model-x' }) },
+    }),
+  },
+  get: (name) => (name === 'llm' ? { listProviders: () => [] } : undefined),
+  subagents: {
+    async listDescendants(rootId) {
+      return [{
+        kind: 'child', id: 'child-running', label: 'compute pi', mode: 'continuable',
+        parentId: rootId, depth: 1, activity: 'inactive', hasChildren: false,
+      }]
+    },
+  },
+})
+
+const routedList = routedRegistered.get('list_subagents')
+const routed = await routedList.execute({}, { agent: caller, signal: undefined })
+check(routed[0].route === 'alpha/model-x', 'route: shown when the llm service is there')
+check(
+  routedList.output.render({}, routed)[0].text.includes('alpha/model-x'),
+  'route: rendered next to the status',
+)
+
+const plain = await list.execute({}, exec)
+check(!('route' in plain[0]), 'route: absent when no llm service is installed')
+
 if (problems.length > 0) {
   console.error('FAILED:\n- ' + problems.join('\n- '))
   process.exit(1)

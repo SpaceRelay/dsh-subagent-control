@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.13 — 2026-12-09
+
+- **`list_subagents` can show which channel and model each subagent is on.** When
+  `dsh-subagent-route` is installed, every row carries one extra column between the label and the
+  depth, read from the live agent. The column is skipped when that plugin is absent, so nothing here
+  depends on it: the check is `ctx.get('llm') !== undefined`, not a hard import.
+- Reading the route never changes anything, and a subagent that is not loaded simply has no route
+  to show.
+
 ## 1.0.12
 
 Two components removed, one repaired, and the tool descriptions corrected for DSH 0.2.2.
