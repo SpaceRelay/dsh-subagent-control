@@ -6,7 +6,7 @@
 
 > [English](README.en.md) | 中文
 
-这个仓库一共五个包，都要各自安装。你现在看的是第一个：给智能体用的子代理管理工具。另外四个在下面的「相关插件」里。
+这个仓库一共六个包，都要各自安装。你现在看的是第一个：给智能体用的子代理管理工具。另外五个在下面的「相关插件」里。
 
 DSH 里，智能体可以把一部分活交给另一个智能体去做，被派出去的那个叫「子代理」。这个插件让派活的那一方能看见它们、给它们补话、把它们叫停。
 
@@ -61,8 +61,9 @@ DSH 里，智能体可以把一部分活交给另一个智能体去做，被派�
 - [dsh-human-wait](https://github.com/SpaceRelay/dsh-subagent-control/tree/main/human-wait) —— 等你的回答、审阅计划或批准请求时，不让 120 秒的运行限时把它判成超时
 - [dsh-find-session](https://github.com/SpaceRelay/dsh-subagent-control/tree/main/dsh-find-session) —— 会话内 / 跨会话关键词查找
 - [dsh-subagent-route](https://github.com/SpaceRelay/dsh-subagent-control/tree/main/subagent-route) —— 在任何一个对话里，把子代理派到别的渠道或别的模型上；已经派出去的也能中途换
+- [dsh-subagent-delete](https://github.com/SpaceRelay/dsh-subagent-control/tree/main/dsh-subagent-delete) —— 逐个删掉不想要的子代理，移进本机回收站，误删能恢复，头部计数跟着降
 
-它们各有各的用途，所以是四个独立的包，要单独安装，不会跟着本包装上。
+它们各有各的用途，所以是五个独立的包，要单独安装，不会跟着本包装上。
 
 ## 常见问题
 

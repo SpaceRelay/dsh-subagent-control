@@ -61,7 +61,7 @@ If CI is unavailable, the interactive path still works:
 
 ## Companion packages
 
-Four companion packages ship from this repository, each with its own npm name,
+Five companion packages ship from this repository, each with its own npm name,
 its own workflow and its own tag prefix. The workflows sit next to `publish.yml`
 and use the same trusted-publisher setup with a different workflow filename and
 `working-directory`.
@@ -72,6 +72,7 @@ and use the same trusted-publisher setup with a different workflow filename and
 | `human-wait/` | `dsh-human-wait` | `publish-human-wait.yml` | `human-wait-v<version>` |
 | `dsh-find-session/` | `dsh-find-session` | `publish-dsh-find-session.yml` | `dsh-find-session-v<version>` |
 | `subagent-route/` | `dsh-subagent-route` | `publish-subagent-route.yml` | `subagent-route-v<version>` |
+| `dsh-subagent-delete/` | `dsh-subagent-delete` | `publish-dsh-subagent-delete.yml` | `dsh-subagent-delete-v<version>` |
 
 Trusted publishing can only be bound to a name that already exists on npm, so
 the **first** release of a new companion is published by hand:
@@ -111,7 +112,7 @@ removes it if you want the version list to start at 1.0.0.
    not in this repository and not in `dshmarket`: it is
    [awesome-dsh-plugin/awesome-dsh-plugin](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin),
    where each plugin is one YAML file under `data/plugins/`. Write the file
-   into `submission/` here first (the five existing ones are the pattern), then
+   into `submission/` here first (the six existing ones are the pattern), then
    open a pull request that adds it there — at most three entries per pull
    request. The file name comes from the entry's `url` — see `slugFor` in that
    repository's `scripts/lib/entries.mjs` — and has to match exactly, so copy it

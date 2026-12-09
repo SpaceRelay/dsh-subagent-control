@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Subagent delete",
+    "description": "Delete individual subagents from the conversation header list: the session directory moves to a local trash and can be restored at any time; permanent deletion is a separate, confirmed action. The count follows the disk, running subagents are refused, and all data stays on this machine."
+  }
+}

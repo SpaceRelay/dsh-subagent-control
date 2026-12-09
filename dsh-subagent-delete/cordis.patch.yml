@@ -1,0 +1,12 @@
+# dsh-subagent-delete: one host row plus its browser half.
+#
+# trashRoot  null  -> <DSH_HOME>/session-trash
+# headerMode  additive -> add one extra header cell next to the shipped subagent count
+#             (the shipped cell keeps its own style; its number drops because the
+#              browser half filters deleted rows out of the session list snapshot)
+- insert:
+    - id: subagent-delete
+      name: 'dsh-subagent-delete'
+      config:
+        trashRoot: null
+        headerMode: additive

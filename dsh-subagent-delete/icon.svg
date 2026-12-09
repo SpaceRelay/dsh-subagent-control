@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Subagent delete">
+  <title>Subagent delete</title>
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="#1f6feb"/>
+  <g fill="none" stroke="#ffffff" stroke-width="3.5" stroke-linecap="round">
+    <path d="M32 21v8"/>
+    <path d="M32 29H18v7"/>
+    <path d="M32 29h14v7"/>
+  </g>
+  <circle cx="32" cy="15" r="6" fill="#ffffff"/>
+  <circle cx="18" cy="43" r="5" fill="#ffffff"/>
+  <circle cx="46" cy="43" r="5" fill="none" stroke="#ffffff" stroke-width="3" stroke-dasharray="3.6 3.6"/>
+</svg>
