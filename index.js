@@ -10,18 +10,21 @@
  *   for just its direct children.
  * - `interrupt_subagent` fills the hole left by the shipped `interrupt_agent`,
  *   which is disabled by default in the base profile.
- * - `subagent_budget` (opt-in component) reports the delegation budget, which no
- *   shipped tool exposes.
+ * - `subagent_budget` (opt-in component) reports the delegation budget and why
+ *   subagents stopped, neither of which a shipped tool exposes.
  *
  * As of DSH 0.2.2 the Agent Team plugin no longer registers tools with the shipped
  * names, and team membership is modelled as ordinary subagent ancestry, so there
  * is no team marker to resolve here any more.
  *
- * This module deliberately imports nothing: the tool definitions below are
- * plain registry-ready objects with explicit JSON Schemas, so the package has
- * no runtime or peer dependencies and installs the same way from npm or from a
- * linked checkout.
+ * This module imports no bare specifier: the tool definitions below are plain
+ * registry-ready objects with explicit JSON Schemas, and the only import is a
+ * relative helper shared with the components, so the package has no runtime or
+ * peer dependencies and installs the same way from npm or from a linked
+ * checkout.
  */
+
+import { requireAgent } from './components/shared.js'
 
 export const name = 'subagent-control'
 
@@ -56,14 +59,6 @@ const DIAGNOSTIC_ITEM = {
   },
 }
 
-/** A tool needs a calling agent; a schedule or an external call has none. */
-function requireAgent(exec, tool) {
-  const agent = exec.agent
-  if (agent === undefined) {
-    throw new Error(`${tool} requires a calling agent (exec.agent was undefined)`)
-  }
-  return agent
-}
 
 /** Report only whether the subagent is working, never whether it is loaded. */
 function statusOf(agents, id) {

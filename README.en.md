@@ -51,7 +51,7 @@ Plugins with a settings page need a full quit and relaunch; this one does not.
 | Row in the panel | Tool | What it does |
 | --- | --- | --- |
 | Wait for subagents | `wait_subagents` | Wait for the whole subtree in this turn instead of ending it first |
-| Delegation budget | `subagent_budget` | Read-only report: depth limit, how many sit on each level, running / stopped |
+| Delegation budget & outcomes | `subagent_budget` | Read-only report: depth limit, how many sit on each level, running / stopped counts, plus why each subagent stopped (finished normally, who stopped it, error reason) |
 
 Turn them on one by one under **Settings → Plugins → Installed → `dsh-subagent-control`**; each one registers exactly one tool.
 
@@ -77,7 +77,7 @@ They each do one thing, so they are five separate packages: install the one you 
 
 ## Privacy and cost
 
-- Reads the subagent registry only; writes no files, opens no network connections, ships no config
+- Reads the subagent registry only; writes no files, opens no network connections, ships no config. With "Delegation budget & outcomes" turned on it also reads each subagent's own session log to see why it stopped — still read-only, nothing is written
 - Zero dependencies
 
 ## Uninstall
