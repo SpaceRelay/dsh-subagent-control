@@ -28,6 +28,7 @@ DSH 官方的 `subagent` 工具要传 `provider` / `model` 两个参数，前提
 | `reasoning_effort` | 否 | 推理档位，省略则用该模型自己的默认档 |
 | `name` | 否 | 子代理的短名字 |
 | `cwd` | 否 | 子代理的工作目录，省略则跟当前对话一致 |
+| `remap_to` | 否 | `"provider/model"`，派完立刻把它挪到这条路由上。第一步仍在 `provider`/`model` 上跑，从下一步起才换成它 |
 
 `list_routes` 有两个可选参数：只给 `provider` 时列出该渠道的模型；`provider` 和 `model` 都给了，会额外列出这个模型支持的推理档位。
 
@@ -49,11 +50,28 @@ DSH 官方的 `subagent` 工具要传 `provider` / `model` 两个参数，前提
 
 这个判断写在插件的 `preflightRoute` 里，复刻的是官方 `preflightChildLlmRoute` 的行为。
 
+## 中途换模型
+
+`switch_subagent_model` 把已经存在的子代理挪到另一条路由上，不重启、不丢已有进展。
+
+它落地的方式是调 `agent.model.select()`，宿主把这个动作记成一条 `model/selection` 会话事件；下一次准备步骤时 `agent.model.current()` 读到新值，请求头随之改变。所以生效点在**下一步**，不是下一次对话——实测同一个回合里的第二步就已经走新渠道了。正在跑的那一步不会被打断，也不会中途换。
+
+两个边界值得记住：
+
+- 档位只在路由没变时继承。显式给了 `reasoning_effort` 以传入值为准；只换了 provider/model 时沿用原来的档位，实测从 `workbuddy-global` 换到 `workbuddy` 后 `reasoningEffort` 仍是 `max`。
+- 目标没加载时拒绝，报 `is not loaded right now, so its model cannot be switched`。已经停泊的子代理恢复时用的是它自己的 `agentOptions` 快照，只写会话事件改不了那份快照，所以不假装成功。
+
+`remap_to` 走的是同一个内部函数，区别只是它针对刚派出去的那个孩子。
+
+## 界面上的路由提示
+
+宿主有一段 `installModelSelection`，在 `agent/pre-step` 里比较 `session.requestHeader()?.config` 与本次 `modelSelection`，不同就往消息里追加一条 `[model changed: ...]`。**实测这条提示在子代理里没有出现**，能观察到的痕迹只有系统提示词里的模型名从旧值变成新值。所以工具说明里不承诺那一行会出现。
+
 ## 插件自己的白名单
 
 设置页里有一个“允许的渠道”清单，默认空着。空着表示这个 profile 里配过的渠道和模型都能用；勾了条目就只放行勾上的组合。
 
-它和 DSH 设置页里那份官方清单不是一回事：官方那份写进对话记录、只影响新对话；插件这份是运行时的开关，随时改随时生效，而且只管 `subagent_route` 这一个工具。
+它和 DSH 设置页里那份官方清单不是一回事：官方那份写进对话记录、只影响新对话；插件这份是运行时的开关，随时改随时生效，而且 `subagent_route` 与 `switch_subagent_model` 都受它管。
 
 清单不是手填的，是从 `ctx.remote.session.modelCatalog()` 现读的模型目录里勾出来的，和官方设置页用的是同一个来源，所以渠道改名、模型下架都会自动反映出来。已经勾上但渠道不再提供的路由不会凭空消失：它们被单独列在「已经不在清单里了」下面，只有取消勾选才会真正从配置里去掉。目录读取失败时页面给出原因和重试按钮，不会退化成空白清单。
 
@@ -85,9 +103,11 @@ DSH 官方的 `subagent` 工具要传 `provider` / `model` 两个参数，前提
 
 在真实的桌面实例上做过三级验证：
 
-- 单测 35 条全绿。
+- 单测 37 条、设置页 13 条，全绿。
 - 隔离实例里装上后，`list_routes` 能列出本机的渠道与模型；`subagent_route` 派出的子代理，其会话记录里的 provider、model、推理档位与请求一致；填了白名单后未列出的路由被拒，原文是 `route "X/Y" is not in this plugin's allow-list`；不存在的渠道在启动子代理之前就被拦下。
 - 在一个创建于两周前、从未记录过 policy 事件的老对话里，插件能把子代理派到另一个渠道并正常收回结果；同一个对话改走官方 `subagent` 工具的同一条路由，会被 policy 闸门拒绝。
+- 中途换模型在真实的子代理上验过：会话记录里 `model/selection` 夹在两条 `request/header` 之间，第二条请求已经带着新的 provider 与 model，`reasoningEffort` 仍是 `max`。对一个已经停下的子代理再换，被拒，原文 `is not loaded right now`。
+- `remap_to` 用一个跨两步的任务验过：第一步走的是原路由，第二步才换成新路由，推理档位跟着过去。
 
 ## 卸载
 

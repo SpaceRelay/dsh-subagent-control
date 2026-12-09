@@ -39,6 +39,7 @@ enter through the service are not subject to it.
 | `reasoning_effort` | no | Reasoning level; omitted means the model's own default |
 | `name` | no | Short name for the child |
 | `cwd` | no | Working directory for the child; defaults to this conversation's |
+| `remap_to` | no | `"provider/model"` to move the new child onto right after it starts. Its first step still runs on `provider`/`model`; from its next step on it uses this route |
 
 `list_routes` takes two optional arguments: `provider` alone lists that provider's models;
 `provider` plus `model` also lists the reasoning levels that model supports.
@@ -83,6 +84,37 @@ uses the new model's default, and an explicit `reasoning_effort` always wins.
 
 This lives in the plugin's `preflightRoute` and mirrors the official `preflightChildLlmRoute`.
 
+## Moving a live subagent
+
+`switch_subagent_model` moves a subagent that already exists onto another route, without restarting
+it and without losing what it has done.
+
+It does so by calling `agent.model.select()`, which the host records as a `model/selection` session
+event; on the next step `agent.model.current()` reads the new value and the request header follows.
+The change therefore lands on the **next step**, not the next conversation — measured on a real
+child, its second step already went to the new provider. The step that is running is not interrupted
+and does not switch halfway.
+
+Two boundaries are worth remembering:
+
+- The reasoning level is inherited only while the route is unchanged. An explicit
+  `reasoning_effort` always wins; a bare provider/model move keeps the old level, measured as
+  `reasoningEffort` still `max` after moving from `workbuddy-global` to `workbuddy`.
+- A target that is not loaded is refused with `is not loaded right now, so its model cannot be
+  switched`. A parked subagent is restored from its own `agentOptions` snapshot, and writing a
+  session event cannot change that snapshot, so the tool refuses instead of pretending.
+
+`remap_to` calls the same internal routine; the only difference is that it targets the child that
+was just started.
+
+## The route notice in the UI
+
+The host installs `installModelSelection`, which compares `session.requestHeader()?.config` with the
+current `modelSelection` in `agent/pre-step` and appends a `[model changed: ...]` line when they
+differ. **That line was not observed in a subagent in practice**; the only visible trace was the
+model name in the system prompt changing from the old value to the new one. The tool description
+therefore does not promise the line.
+
 ## The plugin's own allow-list
 
 The settings page carries an "allowed channels" list, empty by default. Empty means everything
@@ -90,7 +122,7 @@ configured in this profile is allowed; tick entries to narrow it down.
 
 It is not the same list as the official one in DSH settings. The official list is written into the
 conversation record and only affects new conversations; this one is a runtime switch, takes effect
-immediately, and governs only `subagent_route`.
+immediately, and governs `subagent_route` and `switch_subagent_model` alike.
 
 The list is not typed in by hand: it is ticked out of the live model catalogue,
 `ctx.remote.session.modelCatalog()` — the same source the official settings page reads — so renamed
@@ -140,7 +172,7 @@ catalogue, the summary view and the "settings service missing" path.
 
 Verified on a real desktop instance, in three levels:
 
-- 35 unit tests, all green.
+- 37 unit tests and 13 client tests, all green.
 - In an isolated instance, `list_routes` listed this machine's providers and models; a subagent
   started by `subagent_route` recorded the requested provider, model and reasoning level; a route
   left out of the allow-list was refused with `route "X/Y" is not in this plugin's allow-list`; an
@@ -148,6 +180,12 @@ Verified on a real desktop instance, in three levels:
 - In a conversation created two weeks earlier that had never recorded a policy event, the plugin
   sent a subagent to another provider and the result came back; the same conversation, using the
   official `subagent` tool with the same route, was refused by the policy gate.
+- A live child was moved mid-run: its session log shows `model/selection` between two
+  `request/header` events, and the second request already carried the new provider and model with
+  `reasoningEffort` unchanged. Moving a child that had stopped was refused with
+  `is not loaded right now`.
+- `remap_to` was measured on a child whose task spanned two steps: step 1 went out on the original
+  route, step 2 on the new one, reasoning level carried across.
 
 ## Uninstall
 

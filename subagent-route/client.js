@@ -20,16 +20,16 @@ window.__ModuleLoader__.load({
     var COPY = {
       title: ['允许的渠道', 'Allowed channels'],
       help: [
-        '派子代理时，只能挑这里勾上的渠道和模型。',
-        'A subagent may only be sent to the channels and models checked here.',
+        '派子代理、给子代理换模型，都只能挑这里勾上的渠道和模型。',
+        'Sending a subagent and switching a subagent both pick only from the channels and models checked here.',
       ],
       hintAll: [
         '一条都不勾就是不限制：这个 DSH 里能用的渠道都能派出去。',
         'Nothing checked means no restriction: any channel this DSH can reach is allowed.',
       ],
       hintSome: [
-        '只放行勾上的这几条，其余的会被拒绝。',
-        'Only the checked routes are allowed; anything else is refused.',
+        '只放行勾上的这几条，派活和换模型都一样，其余的会被拒绝。',
+        'Only the checked routes are allowed, for both sending and switching; anything else is refused.',
       ],
       loadingList: ['正在读取模型列表…', 'Reading the model list…'],
       loadFailed: ['读不到模型列表：', 'Could not read the model list: '],
