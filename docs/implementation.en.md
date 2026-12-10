@@ -13,11 +13,11 @@ As of DSH 0.2.2 the Agent Team bundle no longer registers tools with the shipped
 | Tool | Parameters | Underlying call |
 | --- | --- | --- |
 | `list_subagents` | `scope?`: `children` \| `descendants` (default `children`) | `ctx.subagents.listDescendants()`, keeping `depth === 1` by default |
-| `send_subagent_message` | `subagent_id`, `message` (both required), `wait_ms?` | `ctx.subagents.resolveName()` when the host has it, then `ctx.subagents.sendMessage()`, then poll `ctx.agents.get(id).inbox` to see whether it was picked up |
-| `interrupt_subagent` | `subagent_id` (required) | read `ctx.agents.get(id)` for state first, then `ctx.subagents.interrupt()` with ancestor authority |
-| `redirect_subagent` | `subagent_id`, `message` (both required) | stop as above, wait for the target to stop running (up to 1.5 s), then `sendMessage()` with the new instruction |
+| `send_subagent_message` | `subagent_id`, `message` (both required), `wait_ms?` | resolve the reference inside the caller's subtree, then `ctx.subagents.resolveName()` as a fallback, then `ctx.subagents.sendMessage()`, then poll `ctx.agents.get(id).inbox` to see whether it was picked up |
+| `interrupt_subagent` | `subagent_id` (required) | confirm the target is below the caller, read `ctx.agents.get(id)` for state, then `ctx.subagents.interrupt()` with ancestor authority |
+| `redirect_subagent` | `subagent_id`, `message` (both required) | confirm as above, stop, wait for the target to stop running (up to 1.5 s), then `sendMessage()` with the new instruction |
 
-Each listing line is `id  status  "label"  name=  provider/model  depth=`; `status` comes from `ctx.agents.get(id)?.status === 'running'`. The route column only appears when `dsh-subagent-route` is installed too: it is detected with `ctx.get('llm')`, which adds no dependency, and the column is simply absent when that returns nothing. `name=` appears only when the catalog carries a name, and it is the reference `resolveName` accepts.
+Each listing line is `id  status  "label"  name=|path=  provider/model  depth=`; `status` comes from `ctx.agents.get(id)?.status === 'running'`. The route column only appears when `dsh-subagent-route` is installed too: it is detected with `ctx.get('llm')`, which adds no dependency, and the column is simply absent when that returns nothing. The address segment is the form the three tools actually accept: a direct child is printed as `name=`, a deeper member as `path=` (its path from the caller), because a deeper bare name can be reused on another branch.
 
 ## The three places that report what actually happened
 
@@ -27,7 +27,11 @@ Each listing line is `id  status  "label"  name=  provider/model  depth=`; `stat
 
 ## Addressing by name
 
-`resolveName(caller, name, signal)` is a public service method: `lead` returns the tree root, a slash-separated path is resolved through the catalogs, and text that matches no name is handed back unchanged as a Session id. Addressing by name or id is therefore a strict superset and does not change existing id calls. On a host without that method the text is used as an id directly.
+The host's `resolveName(caller, name, signal)` resolves from the **tree root**: `lead` returns the root, a slash-separated path walks down through the catalogs, and text that matches no name is handed back unchanged as a Session id. That serves a root caller. It does not serve a subagent: the names its own `list_subagents` shows are its children's, but `resolveName` looks from the root, misses, and passes the text on as an id — so a message comes back `unavailable` and an interrupt answers `not-loaded` for something that is `running`, both without an error.
+
+The plugin therefore resolves inside the caller's own subtree first: it matches `row.name === reference || row.path === reference` against `listDescendants(caller.id)` and returns that id; only when nothing matches does it defer to `resolveName` (root-relative paths and `lead` still work), and text that is not name-shaped is passed through as an id. A reference matching more than one member is an error listing the candidate ids and paths rather than a guess — with one exception: a single depth-1 match wins, since that is what the default listing shows.
+
+Separately, `interrupt()` returns silently for an id it holds no activation for, and the plugin used to read that silence as `not-loaded`, so a wrong address produced a confident "nothing was running". `interrupt_subagent` and `redirect_subagent` now confirm the target is either loaded or inside the caller's subtree and fail with a message otherwise; a genuinely cold subagent still reports `not-loaded`.
 
 ## Behaviour and limits
 
@@ -81,4 +85,4 @@ The counting half of "Delegation budget & outcomes" comes from `ctx.subagents.li
 npm test    # node test/smoke.mjs && node test/smoke-extras.mjs
 ```
 
-Coverage: registry shape, projection and rendering, the parameters of the service calls behind each tool (`listDescendants`, `sendMessage`, `interrupt` and `resolveName`), the error when there is no calling agent, the outcome projection over every session-log end shape, and that each of the two components mounts alone and registers exactly one tool.
+Coverage: registry shape, projection and rendering, the parameters of the service calls behind each tool (`listDescendants`, `sendMessage`, `interrupt` and `resolveName`), subtree addressing by name and path (including the caller-is-itself-a-subagent case, against a fake `resolveName` that reproduces the host's root-anchored behaviour), the duplicate-name error, a target outside the subtree being rejected, the error when there is no calling agent, the outcome projection over every session-log end shape, and that each of the two components mounts alone and registers exactly one tool.

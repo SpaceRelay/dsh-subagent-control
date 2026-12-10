@@ -13,11 +13,11 @@ DSH 0.2.2 起，Agent Team 不再往成员作用域里注册同名工具，成�
 | 工具 | 参数 | 底层调用 |
 | --- | --- | --- |
 | `list_subagents` | `scope?`：`children` \| `descendants`（默认 `children`） | `ctx.subagents.listDescendants()`，默认取 `depth === 1` |
-| `send_subagent_message` | `subagent_id`、`message`（必填）、`wait_ms?` | `ctx.subagents.resolveName()`（有就用）→ `ctx.subagents.sendMessage()`，然后轮询 `ctx.agents.get(id).inbox` 判断是否已被取走 |
-| `interrupt_subagent` | `subagent_id`（必填） | 先读 `ctx.agents.get(id)` 定状态，再 `ctx.subagents.interrupt()`，带祖先权限 |
-| `redirect_subagent` | `subagent_id`、`message`（必填） | 同上先停，等目标不再 `running`（上限 1.5 秒），再 `sendMessage()` 交新指令 |
+| `send_subagent_message` | `subagent_id`、`message`（必填）、`wait_ms?` | 先在调用者子树里解析称呼 → `ctx.subagents.resolveName()` 兜底 → `ctx.subagents.sendMessage()`，然后轮询 `ctx.agents.get(id).inbox` 判断是否已被取走 |
+| `interrupt_subagent` | `subagent_id`（必填） | 先确认目标在子树里，再读 `ctx.agents.get(id)` 定状态，再 `ctx.subagents.interrupt()`，带祖先权限 |
+| `redirect_subagent` | `subagent_id`、`message`（必填） | 同上先确认、先停，等目标不再 `running`（上限 1.5 秒），再 `sendMessage()` 交新指令 |
 
-输出行格式 `id  状态  "标签"  name= 渠道/模型  depth=`；状态来自 `ctx.agents.get(id)?.status === 'running'`。渠道和模型那一列只在 `dsh-subagent-route` 也在时出现：判断方式是不注入依赖地 `ctx.get('llm')`，拿不到就照旧输出，所以本包对那个插件没有硬依赖。`name=` 只在目录里带名字时出现，是 `resolveName` 能解析的称呼。
+输出行格式 `id  状态  "标签"  name=|path=  渠道/模型  depth=`；状态来自 `ctx.agents.get(id)?.status === 'running'`。渠道和模型那一列只在 `dsh-subagent-route` 也在时出现：判断方式是不注入依赖地 `ctx.get('llm')`，拿不到就照旧输出，所以本包对那个插件没有硬依赖。地址那一段是这三个工具真正认的写法：直接子代理印 `name=`，深一层的印 `path=`（它相对调用者的路径），因为深层的裸名可能在另一条分支上被重名用了。
 
 ## 报真话的三处
 
@@ -27,7 +27,11 @@ DSH 0.2.2 起，Agent Team 不再往成员作用域里注册同名工具，成�
 
 ## 名字寻址
 
-`resolveName(caller, name, signal)` 是公开服务方法：`lead` 返回树根，斜杠路径沿目录解析，查不到且不含 `/` 的文本原样当 Session id 返回——所以「名字或 id」是严格超集，不改变原有 id 调用。宿主没有这个方法时（老版本）直接按 id 走。
+宿主的 `resolveName(caller, name, signal)` 是从**树根**往下解析的：`lead` 返回树根，斜杠路径沿目录逐段下走，查不到且不含 `/` 的文本原样当 Session id 返回。这对根调用者够用，对子代理自己不行——它 `list_subagents` 里看到的是自己手下的名字，可 `resolveName` 从根找，找不到就把它当 id 用，于是发消息报 `unavailable`、打断回一句 `not-loaded`（明明是 `running`），而且不报错。
+
+所以插件先在自己的子树里解析：`listDescendants(caller.id)` 里按 `row.name === reference || row.path === reference` 匹配，命中就返回它的 id；一次都没命中再交给 `resolveName` 兜底（根相对路径和 `lead` 仍然有效）；文本不符合名字形状的直接当 id 透传。重名时报错并列出候选的 id 和 path，不替调用者挑分支——唯一例外是 depth-1 里只命中一个，那正是默认列表显示的那一个。
+
+另外 `interrupt()` 对没有激活记录的 id 是静默返回的，插件曾把这个沉默读成 `not-loaded`，于是一个写错的地址会得到一句笃定的「没在跑」。现在 `interrupt_subagent` 和 `redirect_subagent` 会先确认目标要么已加载、要么在调用者子树里，两者都不是就明确报错；真正的冷子代理仍然如实回 `not-loaded`。
 
 ## 行为与边界
 
@@ -84,7 +88,7 @@ npm test    # node test/smoke.mjs && node test/smoke-extras.mjs
 node test/schema.mjs "<DSH 安装目录>/node_modules/@deepseek-ai/dsh-tools/lib"
 ```
 
-`npm test` 覆盖：注册表形状、投影与渲染、服务调用的参数、无调用者时报错、停因对会话日志各种结束形状的投影，以及两个组件各自单独挂载时只注册一个工具。
+`npm test` 覆盖：注册表形状、投影与渲染、服务调用的参数、子树内按名字/路径寻址（含「调用者本身是子代理」这一情形，用一个复刻宿主根锚行为的假 `resolveName`）、重名报错、子树外目标被拒、无调用者时报错、停因对会话日志各种结束形状的投影，以及两个组件各自单独挂载时只注册一个工具。
 
 `test/schema.mjs` 把每个参数与输出 Schema 交给 DSH 安装目录里那份真正的校验器（`assertObjectJsonSchema` / `assertSupportedJsonSchema`）跑一遍。离线自测只能证明定义长得像工具表对象，证明不了 Harness 会收下这套 Schema；这个脚本补上那一段，Schema 写错会在装之前就失败。注意打包后的 `shared-*.js` 把这两个函数导出成压缩别名 `p` 和 `m`，脚本里按别名取。
 

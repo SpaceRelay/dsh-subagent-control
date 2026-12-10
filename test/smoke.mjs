@@ -21,8 +21,9 @@ const ctx = {
   },
   agents: {
     get(id) {
-      // A target that is not loaded has no live agent at all.
-      if (id === 'cold-session') return undefined
+      // A target that is not loaded has no live agent at all. `grandchild` is
+      // one of those: it is still in the catalog, so it is a real address.
+      if (id === 'cold-session' || id === 'grandchild') return undefined
       return { id, status: id === 'child-running' ? 'running' : 'idle' }
     },
   },
@@ -189,9 +190,28 @@ check(
   'interrupt: idle render says nothing was stopped',
 )
 
-// A target with no live agent is not loaded: nothing was cancelled.
-const coldStop = await interrupt.execute({ subagent_id: 'cold-session' }, exec)
+// A descendant that is in the catalog but has no live agent is genuinely
+// not loaded: nothing was cancelled, and that is the truth rather than a miss.
+const coldStop = await interrupt.execute({ subagent_id: 'grandchild' }, exec)
 check(coldStop.interrupted === false && coldStop.state === 'not-loaded', `interrupt: not-loaded (${coldStop.state})`)
+
+// A target that is neither loaded nor in the caller's catalog is a wrong
+// address, not a quiet no-op: the host's interrupt() would return silently.
+let outsideRejected = false
+try {
+  await interrupt.execute({ subagent_id: 'cold-session' }, exec)
+} catch (error) {
+  outsideRejected = /is not a subagent below you/.test(error.message)
+}
+check(outsideRejected, 'interrupt: rejects a target outside the caller subtree')
+
+let redirectOutsideRejected = false
+try {
+  await redirect.execute({ subagent_id: 'cold-session', message: 'x' }, exec)
+} catch (error) {
+  redirectOutsideRejected = /is not a subagent below you/.test(error.message)
+}
+check(redirectOutsideRejected, 'redirect: rejects a target outside the caller subtree')
 
 /* -------------------------------------------------------------- redirect */
 
@@ -312,8 +332,88 @@ const namedInterrupt = namedTools.get('interrupt_subagent')
 const byName = await namedInterrupt.execute({ subagent_id: 'reviewer' }, namedExec)
 check(byName.state === 'idle', `interrupt: resolves a name to the id (${byName.state})`)
 
+/* --------------------------------------- a subagent addressing its own children */
+
+// The host resolves a name from the tree ROOT. A caller that is itself a
+// subagent is shown its children by bare name, and those names are not root
+// children — so the plugin resolves inside the caller's own catalog first.
+// Here `resolveName` reproduces the host exactly: a miss comes back unchanged
+// as if it were a Session id, which is what made the tool report a wrong answer.
+const subTools = new Map()
+const subLive = { id: 'leaf-id', status: 'running', inbox: { nextTurn: [], nextStep: [] } }
+const subCtx = {
+  tools: { register: (definition) => subTools.set(definition.name, definition) },
+  agents: {
+    get(id) {
+      if (id === 'leaf-id') return subLive
+      if (id === 'leaf2-id') return { ...subLive, id, status: 'idle' }
+      return undefined
+    },
+  },
+  get: () => undefined,
+  subagents: {
+    async listDescendants(rootId) {
+      if (rootId !== 'mid-id') return []
+      return [
+        { kind: 'child', id: 'leaf-id', name: 'leaf-a', label: 'A', mode: 'continuable',
+          parentId: 'mid-id', depth: 1, activity: 'running', hasChildren: false },
+        { kind: 'child', id: 'leaf2-id', name: 'leaf-b', label: 'B', mode: 'continuable',
+          parentId: 'mid-id', depth: 1, activity: 'inactive', hasChildren: false },
+        { kind: 'child', id: 'deep-id', name: 'leaf-a', label: 'dup', mode: 'continuable',
+          parentId: 'leaf-id', depth: 2, path: 'leaf-a/leaf-a', activity: 'inactive', hasChildren: false },
+      ]
+    },
+    async resolveName(_caller, reference) {
+      // Host behaviour: a root-anchored lookup, so a bare child name misses and
+      // the text is handed back as an id.
+      return reference
+    },
+    async sendMessage(_sender, targetId, content) {
+      calls.push(['sendMessage', targetId, content])
+      return 'msg-sub'
+    },
+    interrupt(targetId) {
+      calls.push(['interrupt', targetId])
+    },
+  },
+}
+
+apply(subCtx)
+
+const midCaller = { id: 'mid-id' }
+const midExec = { agent: midCaller, signal: undefined }
+const subSend = subTools.get('send_subagent_message')
+const subInterrupt = subTools.get('interrupt_subagent')
+
+// The whole point: a name this caller was shown now addresses that member.
+const toLeaf = await subSend.execute({ subagent_id: 'leaf-a', message: 'go' }, midExec)
+check(toLeaf.messageId === 'msg-sub', 'subtree name: send reaches the child')
+check(calls.at(-1)[1] === 'leaf-id', `subtree name: resolved to the direct child (${calls.at(-1)[1]})`)
+
+const stopLeaf = await subInterrupt.execute({ subagent_id: 'leaf-b' }, midExec)
+check(stopLeaf.state === 'idle', `subtree name: interrupt reaches the second child (${stopLeaf.state})`)
+check(calls.at(-1)[1] === 'leaf2-id', 'subtree name: interrupt resolved to the right id')
+
+// A path disambiguates the deeper duplicate instead of guessing a branch.
+const toDeep = await subSend.execute({ subagent_id: 'leaf-a/leaf-a', message: 'go' }, midExec)
+check(calls.at(-1)[1] === 'deep-id', 'subtree path: addresses the deeper member')
+
+// The listing shows that path, so the address it prints is the one that works.
+const subList = subTools.get('list_subagents')
+const subRows = await subList.execute({ scope: 'descendants' }, midExec)
+check(subRows[2].path === 'leaf-a/leaf-a', 'subtree path: listed for the deeper member')
+check(subRows[0].path === undefined, 'subtree path: a direct child needs no path segment')
+check(
+  subList.output.render({}, subRows)[0].text.includes('path=leaf-a/leaf-a'),
+  'subtree path: rendered',
+)
+
+// An id still passes straight through, and is not mistaken for a name.
+const byId = await subSend.execute({ subagent_id: 'leaf-id', message: 'go' }, midExec)
+check(calls.at(-1)[1] === 'leaf-id', 'subtree id: used unchanged')
+
 if (problems.length > 0) {
   console.error('FAILED:\n- ' + problems.join('\n- '))
   process.exit(1)
 }
-console.log('OK: 4 tools, registry shape, projection, render and service calls all behave.')
+console.log('OK: 4 tools, registry shape, projection, render, name resolution and service calls all behave.')
