@@ -1,5 +1,34 @@
 # Changelog
 
+## 1.1.0 — 2026-12-10
+
+Reporting what actually happened, addressing by name, and re-tasking in one call.
+
+- **New tool `redirect_subagent`.** Stop a subagent's current turn and hand it the new
+  instruction in one call: it interrupts, waits for the target to stop running (up to 1.5 s),
+  then sends. Split across `interrupt_subagent` + `send_subagent_message`, the new line arrives
+  as steering into the turn being cancelled instead of as a fresh task, because
+  `sendMessage()` delivers with `delivery: 'steer'` whenever the target is still running.
+- **`interrupt_subagent` no longer claims success unconditionally.** It used to return
+  `accepted: true` even when `interrupt()` did nothing — the service is fire-and-return and
+  silently returns for a target that is not loaded or is closing. It now reports
+  `state: running | idle | not-loaded` plus `interrupted`, read from the live agent before the
+  call. `idle` and `not-loaded` say that nothing was stopped instead of pretending otherwise.
+- **`send_subagent_message` reports pickup.** The result carries
+  `status: claimed | pending | unobserved` by polling whether the target inbox still holds the
+  message id. `unobserved` is a target that is not loaded (the message sits in durable storage,
+  invisible to this process) and is reported rather than guessed. New optional `wait_ms`
+  parameter, capped at 30 s, default 0 (check once and return).
+- **`subagent_id` accepts a name as well as an id** on all three tools that take one, via the
+  public `ctx.subagents.resolveName()`. Text that matches no name is used as an id unchanged,
+  so this is a strict superset of the old behaviour, and hosts without that method are
+  unaffected.
+- **`list_subagents` shows an addressable name** in a `name=` segment when the catalog carries
+  one, so a caller can pass that name straight to the other tools.
+- **New offline schema check** (`test/schema.mjs`) runs every parameter and output schema
+  through the validator shipped in the DSH installation. The smoke tests prove the definitions
+  are registry-shaped; they cannot prove the Harness accepts the schemas.
+
 ## 1.0.14 — 2026-12-09
 
 The "Delegation budget" component absorbs the outcome reader: one switch, one tool.

@@ -2,7 +2,7 @@
 
 **Lets any agent list, steer and stop the subagents it started.**
 
-`list_subagents` · `send_subagent_message` · `interrupt_subagent`
+`list_subagents` · `send_subagent_message` · `interrupt_subagent` · `redirect_subagent`
 
 > English | [中文](README.md)
 
@@ -15,34 +15,38 @@ In DSH an agent can hand part of the work to another agent; the one that takes i
 - You started a few subagents to work in parallel and want to know who is still running
 - You want to add one sentence to a subagent that is already working
 - You want to stop the one that went off track
+- You want a subagent to switch to a different task, stopped and re-briefed in one call
 - A subagent started another level down, and you still want to manage it from above
 
-## The three tools
+## The four tools
 
 | Tool | What it does | Parameters |
 | --- | --- | --- |
 | `list_subagents` | List the subagents you started | `scope`: `children` (default, direct children) / `descendants` (the whole subtree) |
-| `send_subagent_message` | Send one more message to a subagent | `subagent_id`, `message` |
+| `send_subagent_message` | Send one more message to a subagent | `subagent_id`, `message`, `wait_ms` (optional) |
 | `interrupt_subagent` | Stop a subagent's current turn | `subagent_id` |
+| `redirect_subagent` | Stop it and hand it the new instruction, in one call | `subagent_id`, `message` |
 
 Once it is installed, one `list_subagents` call returns a line per subagent:
 
 ```
-3b0f9c1e  running   "review the patch"  depth=1
+3b0f9c1e  running   "review the patch"  name=reviewer  depth=1
 7d2a44b0  inactive  "check the tests"   depth=2
 ```
 
-Left to right: the id, the current status, the task in quotes, and the depth. `depth=1` is one you started, `depth=2` is one it started. `running` means a turn is executing; `inactive` only means no turn is running at this moment, not that the subagent is gone, and a message wakes it.
+Left to right: the id, the current status, the task in quotes, the name it can be addressed by (only when it has one), and the depth. `depth=1` is one you started, `depth=2` is one it started. `running` means a turn is executing; `inactive` only means no turn is running at this moment, not that the subagent is gone, and a message wakes it.
 
 If `dsh-subagent-route` is installed as well, each line also carries the provider and model it is on, so you can decide whether to move it.
 
-Messaging and stopping are simpler still: `send_subagent_message` takes an id and one sentence, `interrupt_subagent` takes just the id, and they return a message id and whether the request was accepted.
+Messaging, stopping and re-briefing all take an id (or that name) and, where it applies, one sentence. What they report is what actually happened, not just "submitted": if you interrupt a subagent that had nothing running, you are told nothing was stopped instead of being handed a fake success, and if a message has not been picked up yet, you are told it is still waiting in the inbox.
+
+Re-briefing gets its own tool because it has to happen as one step: stop the current turn, wait for it to really stop, then hand over the new instruction. Split across two calls, the new line can land as steering into the very work being cancelled rather than as a fresh task.
 
 ## Install
 
 1. Open **Settings → Plugins → Market** and search for `dsh-subagent-control`
 2. Install it
-3. **No restart needed** — this is a host-side plugin, and the three tools are available immediately
+3. **No restart needed** — this is a host-side plugin, and the four tools are available immediately
 
 Plugins with a settings page need a full quit and relaunch; this one does not.
 
