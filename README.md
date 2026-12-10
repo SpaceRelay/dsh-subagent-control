@@ -2,7 +2,7 @@
 
 **让任意智能体都能列出、追问、中止自己派出的子代理。**
 
-`list_subagents` · `send_subagent_message` · `interrupt_subagent`
+`list_subagents` · `send_subagent_message` · `interrupt_subagent` · `redirect_subagent`
 
 > [English](README.en.md) | 中文
 
@@ -15,34 +15,38 @@ DSH 里，智能体可以把一部分活交给另一个智能体去做，被派�
 - 派了几个子代理分头干活，想知道还有谁在跑、跑到哪一步
 - 想给某个正在干活的子代理补一句话
 - 想叫停跑偏的那个，让它停下来
+- 想让一个子代理改做别的事：先叫停再改口，希望这一下不要分成两步
 - 子代理自己又派了一层，上面也要管得住
 
-## 三个工具
+## 四个工具
 
 | 工具 | 做什么 | 参数 |
 | --- | --- | --- |
 | `list_subagents` | 列出自己派出的子代理 | `scope`：`children`（默认，直接子代理）/ `descendants`（整棵子树） |
-| `send_subagent_message` | 给一个子代理补一句话 | `subagent_id`、`message` |
+| `send_subagent_message` | 给一个子代理补一句话 | `subagent_id`、`message`、`wait_ms`（可选） |
 | `interrupt_subagent` | 叫停某个子代理当前这一轮 | `subagent_id` |
+| `redirect_subagent` | 叫停之后立刻改口，一步做完 | `subagent_id`、`message` |
 
 装好之后，智能体调一次 `list_subagents`，拿到的是每个子代理一行：
 
 ```
-3b0f9c1e  running   "review the patch"  depth=1
+3b0f9c1e  running   "review the patch"  name=reviewer  depth=1
 7d2a44b0  inactive  "check the tests"   depth=2
 ```
 
-从左往右是：id、当前状态、引号里它正在做的任务、深度。`depth=1` 是你直接派出去的，`depth=2` 是它再派出去的。`running` 表示正在跑；`inactive` 只表示这一刻没有回合在执行，不是子代理没了，发条消息就能唤醒。
+从左往右是：id、当前状态、引号里它正在做的任务、可称呼的名字（有才显示）、深度。`depth=1` 是你直接派出去的，`depth=2` 是它再派出去的。`running` 表示正在跑；`inactive` 只表示这一刻没有回合在执行，不是子代理没了，发条消息就能唤醒。
 
 要是你另外装了 `dsh-subagent-route`，每行中间还会多出一段它现在用的渠道和模型，方便你决定要不要给它换一个。
 
-补话和打断更简单：`send_subagent_message` 给一个 id 和一句话，`interrupt_subagent` 只给一个 id，分别返回一条消息 id 和这次请求是否被接受。
+补话、打断、改口都只要一个 id（或者那个名字）加一句话。有一点值得知道：它们都会告诉你实际发生了什么，而不是只说一句「已提交」。打断的时候，如果那个子代理当时根本没在跑，你会看到「没有可停的回合」，而不是一个假的成功；补话的时候，如果对方还没取走这句话，你会看到「还在队列里等着」。
+
+改口这件事单独有个工具，是因为它必须一次做完：先停下当前这一轮，等它真的停下来，再把新指令交过去。分成两次调用的话，中间那句新话可能被当成对正在被取消的活儿的插话，而不是一个新任务。
 
 ## 安装
 
 1. 打开 设置 → 插件 → 市场，搜索 `dsh-subagent-control`
 2. 点安装
-3. **不用重启**——这是纯宿主侧插件，装完三个工具立刻可用
+3. **不用重启**——这是纯宿主侧插件，装完四个工具立刻可用
 
 带界面页的插件才需要完全退出 DSH 再打开，这个不是。
 

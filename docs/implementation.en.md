@@ -2,30 +2,51 @@
 
 For maintainers. User-facing docs live in [../README.en.md](../README.en.md).
 
-## Why these three tools are still useful
+## Why these four tools are still useful
 
-The Harness ships `list_agents`, `send_message` and `interrupt_agent`, and those are the tools to prefer. What they leave open: `list_agents` lists the whole tree from the root and offers no "only the ones I started" filter; `send_message` addresses any agent in the same tree by name; `interrupt_agent` is disabled in the shipped configuration.
+The Harness ships `list_agents`, `send_message` and `interrupt_agent`, and those are the tools to prefer. What they leave open: `list_agents` lists the whole tree from the root and offers no "only the ones I started" filter; `send_message` addresses any agent in the same tree by name and reports only that the message left; `interrupt_agent` is disabled in the shipped configuration; and nothing stops a subagent and re-tasks it in one step.
 
-As of DSH 0.2.2 the Agent Team bundle no longer registers tools with the shipped names, and team membership is ordinary subagent ancestry, so there is no team marker to resolve. This bundle fills those three gaps and nothing else.
+As of DSH 0.2.2 the Agent Team bundle no longer registers tools with the shipped names, and team membership is ordinary subagent ancestry, so there is no team marker to resolve. This bundle fills those gaps and nothing else.
 
 ## Tools and the calls underneath
 
 | Tool | Parameters | Underlying call |
 | --- | --- | --- |
 | `list_subagents` | `scope?`: `children` \| `descendants` (default `children`) | `ctx.subagents.listDescendants()`, keeping `depth === 1` by default |
-| `send_subagent_message` | `subagent_id`, `message` (both required) | `ctx.subagents.sendMessage()` |
-| `interrupt_subagent` | `subagent_id` (required) | `ctx.subagents.interrupt()` with ancestor authority |
+| `send_subagent_message` | `subagent_id`, `message` (both required), `wait_ms?` | `ctx.subagents.resolveName()` when the host has it, then `ctx.subagents.sendMessage()`, then poll `ctx.agents.get(id).inbox` to see whether it was picked up |
+| `interrupt_subagent` | `subagent_id` (required) | read `ctx.agents.get(id)` for state first, then `ctx.subagents.interrupt()` with ancestor authority |
+| `redirect_subagent` | `subagent_id`, `message` (both required) | stop as above, wait for the target to stop running (up to 1.5 s), then `sendMessage()` with the new instruction |
 
-Each listing line is `id  status  "label"  provider/model  depth=`; `status` comes from `ctx.agents.get(id)?.status === 'running'`. The route column only appears when `dsh-subagent-route` is installed too: it is detected with `ctx.get('llm')`, which adds no dependency, and the column is simply absent when that returns nothing.
+Each listing line is `id  status  "label"  name=  provider/model  depth=`; `status` comes from `ctx.agents.get(id)?.status === 'running'`. The route column only appears when `dsh-subagent-route` is installed too: it is detected with `ctx.get('llm')`, which adds no dependency, and the column is simply absent when that returns nothing. `name=` appears only when the catalog carries a name, and it is the reference `resolveName` accepts.
+
+## The three places that report what actually happened
+
+- **`interrupt_subagent` returns one of three states** (`running` / `idle` / `not-loaded`) because `interrupt()` is fire-and-return: when the target is not loaded or is closing, it returns without doing anything. The earlier version answered `accepted: true` unconditionally, which reported "stopped" for work that was never stopped; the state now comes from whether `ctx.agents.get(id)` exists and is running.
+- **`send_subagent_message` returns `claimed` / `pending` / `unobserved`** by polling whether the target inbox still holds that `messageId` in `nextTurn` + `nextStep`. `unobserved` means the target is not loaded, so the message sits in durable storage where the process cannot see it; that is reported rather than guessed. `wait_ms` is capped at 30 s and defaults to 0, which checks once.
+- **`redirect_subagent` is its own tool rather than an option on interrupt** because order matters: `sendMessage()` uses `delivery: 'steer'` internally, so while the target is still running a new instruction is delivered as steering into the turn being cancelled. Stopping first, waiting until `status` is no longer `running`, and only then sending is what makes it land as a fresh task.
+
+## Addressing by name
+
+`resolveName(caller, name, signal)` is a public service method: `lead` returns the tree root, a slash-separated path is resolved through the catalogs, and text that matches no name is handed back unchanged as a Session id. Addressing by name or id is therefore a strict superset and does not change existing id calls. On a host without that method the text is used as an id directly.
 
 ## Behaviour and limits
 
 - **One-shot subagents are hidden.** They cannot accept a follow-up message, so listing them would only invite a call that is guaranteed to fail.
 - **A broken record is reported, not thrown.** A child whose state cannot be read comes back as a diagnostic entry (`corrupt` / `unsupported` / `unavailable`) instead of turning the whole listing into an error.
 - **`send_subagent_message` reaches any agent in the same tree.** That is the service rule as of 0.2.2, and the plugin does not widen it; the shipped `send_message` does the same thing, addressed by name.
-- **`interrupt_subagent` reaches descendants**, so any ancestor can also stop a grandchild.
+- **`interrupt_subagent` and `redirect_subagent` reach descendants**, so any ancestor can also stop a grandchild.
 - **Every failure names its cause**: no calling agent, unknown id, or an id that is not yours.
-- **No config, no storage.** The three core tools read only those three services and write nothing; the optional components additionally read session logs read-only, see below.
+- **No config, no storage.** The four core tools read only those two services (`subagents` and `agents`) and write nothing; the optional components additionally read session logs read-only, see below.
+
+## Stopping and re-steering are two different things
+
+What follows was measured on a live Harness on 2026-12-10, not inferred. The method: start a subagent, have it run a long command, call each tool while it is running, then read that subagent's own session log back event by event.
+
+Called on its own, `interrupt_subagent` aborts the step that is running. The job behind the command settles, the tool result comes back as `Error: tool call aborted`, and the turn then ends as aborted by the parent. The subagent still exists; it has simply stopped and does nothing. To get it working again you have to send it another message, which it reads at the start of the next turn. In other words, there is one turn boundary between stopping it and telling it what to do instead.
+
+`redirect_subagent` joins those two steps into one operation. The order in the measured log was: the old job settles, the old turn aborts, the new instruction enters the inbox as a pending message, a new turn starts immediately and reads it. It is the same subagent with the same context, not a replacement. The instruction arrives after the abort, so it is never cut off mid-delivery.
+
+Two things are easy to misread here. First, both tools answer with a one-line acknowledgement ("interrupt requested", "stopped and handed the new instruction"). That means the request was delivered, not that it is finished; to confirm the subagent really stopped, read the session log or list it again and check the status. Second, messages already queued when an interrupt lands are not lost — the next turn reads them as usual, which the `interrupt_subagent` run confirmed.
 
 ## Compatibility
 
@@ -60,4 +81,4 @@ The counting half of "Delegation budget & outcomes" comes from `ctx.subagents.li
 npm test    # node test/smoke.mjs && node test/smoke-extras.mjs
 ```
 
-Coverage: registry shape, projection and rendering, the parameters of the three service calls, the error when there is no calling agent, the outcome projection over every session-log end shape, and that each of the two components mounts alone and registers exactly one tool.
+Coverage: registry shape, projection and rendering, the parameters of the service calls behind each tool (`listDescendants`, `sendMessage`, `interrupt` and `resolveName`), the error when there is no calling agent, the outcome projection over every session-log end shape, and that each of the two components mounts alone and registers exactly one tool.

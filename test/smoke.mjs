@@ -1,7 +1,7 @@
 /**
  * Offline smoke test for dsh-subagent-control.
  *
- * Imports the plugin with a fake ctx and exercises the three tools end to end
+ * Imports the plugin with a fake ctx and exercises the four tools end to end
  * against the shapes the real subagent service returns. It proves the module
  * loads, the definitions are registry-shaped, and the render/project paths do
  * not throw; it cannot prove the live Harness accepts the JSON Schemas, which
@@ -21,6 +21,8 @@ const ctx = {
   },
   agents: {
     get(id) {
+      // A target that is not loaded has no live agent at all.
+      if (id === 'cold-session') return undefined
       return { id, status: id === 'child-running' ? 'running' : 'idle' }
     },
   },
@@ -34,6 +36,7 @@ const ctx = {
         {
           kind: 'child',
           id: 'child-running',
+          name: 'reviewer',
           label: 'compute pi',
           mode: 'continuable',
           parentId: rootId,
@@ -97,8 +100,9 @@ const exec = { agent: caller, signal: undefined }
 const list = registered.get('list_subagents')
 const send = registered.get('send_subagent_message')
 const interrupt = registered.get('interrupt_subagent')
+const redirect = registered.get('redirect_subagent')
 
-check(list && send && interrupt, 'all three tools registered')
+check(list && send && interrupt && redirect, 'all four tools registered')
 
 for (const [toolName, definition] of registered) {
   check(typeof definition.name === 'string' && definition.name === toolName, `${toolName}: name`)
@@ -123,6 +127,8 @@ check(children.length === 3, `children: one-shot filtered out, diagnostic kept (
 check(children[0].status === 'running' && children[1].status === 'inactive', 'children: status mapping')
 check(children[0].kind === 'child', 'children: kind')
 check(children[0].depth === 1 && children[0].parent === 'lead', 'children: position kept')
+check(children[0].name === 'reviewer', 'children: name carried when the catalog has one')
+check(!('name' in children[1]), 'children: name omitted when the catalog has none')
 check(!('team' in children[0]), 'children: no team marker any more')
 check(
   children.every((entry) => entry.depth === 1),
@@ -135,6 +141,7 @@ check(
 
 const listText = list.output.render({}, children)[0].text
 check(listText.includes('child-running'), 'children: render lists the id')
+check(listText.includes('name=reviewer'), 'children: render shows the addressable name')
 check(listText.includes('depth=1'), 'children: render shows depth')
 check(!listText.includes('team='), 'children: render has no team segment')
 check(listText.split('\n').length === 3, 'children: one line per entry')
@@ -159,17 +166,63 @@ const sent = await send.execute({ subagent_id: 'child-running', message: 'also t
 check(sent.messageId === 'msg-1', 'send: messageId')
 check(calls.at(-1)[1] === 'lead' && calls.at(-1)[2] === 'child-running', 'send: sender + target')
 check(calls.at(-1)[3][0].type === 'text' && calls.at(-1)[3][0].text === 'also try e', 'send: content block')
+// The fake agent has no inbox, so pickup cannot be observed and is not claimed.
+check(sent.status === 'unobserved', `send: unobserved without an inbox (${sent.status})`)
 check(
   send.output.render({ subagent_id: 'child-running' }, sent)[0].text.includes('child-running'),
   'send: render',
 )
 
 const stopped = await interrupt.execute({ subagent_id: 'child-running' }, exec)
-check(stopped.accepted === true, 'interrupt: accepted')
+check(stopped.interrupted === true && stopped.state === 'running', `interrupt: running (${stopped.state})`)
 const [, target, authority] = calls.at(-1)
 check(
   target === 'child-running' && authority.kind === 'ancestor' && authority.agent === caller,
   'interrupt: authority',
+)
+
+// An idle but loaded subagent is reported honestly instead of as a success.
+const idleStop = await interrupt.execute({ subagent_id: 'child-idle' }, exec)
+check(idleStop.interrupted === false && idleStop.state === 'idle', `interrupt: idle (${idleStop.state})`)
+check(
+  interrupt.output.render({ subagent_id: 'child-idle' }, idleStop)[0].text.includes('nothing was stopped'),
+  'interrupt: idle render says nothing was stopped',
+)
+
+// A target with no live agent is not loaded: nothing was cancelled.
+const coldStop = await interrupt.execute({ subagent_id: 'cold-session' }, exec)
+check(coldStop.interrupted === false && coldStop.state === 'not-loaded', `interrupt: not-loaded (${coldStop.state})`)
+
+/* -------------------------------------------------------------- redirect */
+
+const callsBefore = calls.length
+const moved = await redirect.execute({ subagent_id: 'child-running', message: 'switch to delta' }, exec)
+check(moved.state === 'running' && moved.interrupted === true, `redirect: running (${moved.state})`)
+check(moved.messageId === 'msg-1', 'redirect: message id')
+const redirectCalls = calls.slice(callsBefore)
+check(
+  redirectCalls.some(([name, id]) => name === 'interrupt' && id === 'child-running'),
+  'redirect: stops the current turn first',
+)
+const sendAfterStop = redirectCalls.findIndex(([name]) => name === 'sendMessage')
+const stopAt = redirectCalls.findIndex(([name]) => name === 'interrupt')
+check(stopAt !== -1 && sendAfterStop > stopAt, 'redirect: delivers the message after stopping')
+check(
+  redirectCalls[sendAfterStop][3][0].text === 'switch to delta',
+  'redirect: carries the new instruction',
+)
+check(
+  redirect.output.render({ subagent_id: 'child-running' }, moved)[0].text.includes('new instruction'),
+  'redirect: render',
+)
+
+// An idle target is not interrupted at all, just given the message.
+const idleBefore = calls.length
+const nudged = await redirect.execute({ subagent_id: 'child-idle', message: 'try again' }, exec)
+check(nudged.state === 'idle' && nudged.interrupted === false, `redirect: idle (${nudged.state})`)
+check(
+  !calls.slice(idleBefore).some(([name]) => name === 'interrupt'),
+  'redirect: idle target is not interrupted',
 )
 
 let noAgent = false
@@ -213,8 +266,54 @@ check(
 const plain = await list.execute({}, exec)
 check(!('route' in plain[0]), 'route: absent when no llm service is installed')
 
+/* ------------------------------------------------- name resolution + inbox */
+
+// resolveName is used when the host has it, so a caller never has to list first,
+// and pickup is reported by watching the target inbox.
+const namedTools = new Map()
+const liveAgent = { id: 'resolved-id', status: 'idle', inbox: { nextTurn: [], nextStep: [] } }
+const namedCtx = {
+  tools: { register: (definition) => namedTools.set(definition.name, definition) },
+  agents: {
+    get(id) {
+      if (id === 'resolved-id') return liveAgent
+      return undefined
+    },
+  },
+  get: () => undefined,
+  subagents: {
+    async resolveName(_caller, reference) {
+      return reference === 'reviewer' ? 'resolved-id' : reference
+    },
+    async sendMessage(_sender, targetId, content) {
+      liveAgent.inbox.nextTurn.push({ id: 'msg-9', content })
+      setTimeout(() => {
+        liveAgent.inbox.nextTurn = liveAgent.inbox.nextTurn.filter((m) => m.id !== 'msg-9')
+      }, 30)
+      return 'msg-9'
+    },
+    interrupt() {},
+  },
+}
+
+apply(namedCtx)
+
+const namedExec = { agent: caller, signal: undefined }
+const namedSend = namedTools.get('send_subagent_message')
+const claimed = await namedSend.execute({ subagent_id: 'reviewer', message: 'hi', wait_ms: 2000 }, namedExec)
+check(claimed.messageId === 'msg-9', 'send: named target message id')
+check(claimed.status === 'claimed', `send: reports pickup when the inbox drains (${claimed.status})`)
+
+const unknown = await namedSend.execute({ subagent_id: 'cold-id', message: 'hi' }, namedExec)
+check(unknown.status === 'unobserved', `send: unloaded target is unobserved (${unknown.status})`)
+
+// An interrupt reaches a name too.
+const namedInterrupt = namedTools.get('interrupt_subagent')
+const byName = await namedInterrupt.execute({ subagent_id: 'reviewer' }, namedExec)
+check(byName.state === 'idle', `interrupt: resolves a name to the id (${byName.state})`)
+
 if (problems.length > 0) {
   console.error('FAILED:\n- ' + problems.join('\n- '))
   process.exit(1)
 }
-console.log('OK: 3 tools, registry shape, projection, render and service calls all behave.')
+console.log('OK: 4 tools, registry shape, projection, render and service calls all behave.')

@@ -1,6 +1,6 @@
 # Two opt-in components, each with its own switch in the plugin panel.
-# The base row is the three core tools; every component below starts disabled,
-# so a default install registers nothing beyond those three.
+# The base row is the four core tools; every component below starts disabled,
+# so a default install registers nothing beyond those four.
 - insert:
     - id: subagent-control
       name: 'dsh-subagent-control'
