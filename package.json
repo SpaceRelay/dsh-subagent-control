@@ -1,6 +1,6 @@
 {
   "name": "dsh-subagent-control",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Lets any agent list, steer and stop the subagents it started.",
   "license": "MIT",
   "author": {

@@ -1,5 +1,35 @@
 # Changelog
 
+## 1.1.1 — 2026-12-11
+
+A subagent can now address its own children by the name it was shown.
+
+- **Names resolve inside the caller's own subtree first.** The host's
+  `ctx.subagents.resolveName()` anchors at the tree root: a caller that is itself a
+  subagent passes `verify-leaf-a`, the lookup starts at the root's direct children,
+  misses, and — because the text has no slash — comes back unchanged to be used as a
+  Session id. The tool then looked for a live agent under a name that is not an id and
+  found nothing. Since `list_subagents` is what showed that name, the plugin now reads
+  the same catalog it prints (`listDescendants(caller.id)`) and matches the reference
+  there, falling back to `resolveName` for the root-relative path and `lead`.
+- **`list_subagents` prints an address that works.** A direct child is shown as
+  `name=`, a deeper member as `path=` (its path from the caller), because a bare name
+  can be reused on another branch. The path is the same address the tools accept, so
+  the listing no longer prints something the caller cannot use.
+- **A duplicated name is reported, not guessed.** If a reference matches more than one
+  member below the caller, the error lists the candidates with their ids and paths
+  instead of silently picking a branch. A direct child still wins when it is the only
+  depth-1 match, since that is what the default listing shows.
+- **`interrupt_subagent` and `redirect_subagent` reject a target outside the subtree.**
+  The host's `interrupt()` returns silently for an id it holds no activation for, and
+  the plugin read that silence as `state: 'not-loaded'` — so a wrong address produced a
+  confident "nothing was running" instead of an error. A target that is neither loaded
+  nor in the caller's catalog now fails with a message saying so; a genuine cold
+  descendant still reports `not-loaded`.
+- **Smoke test covers the caller-is-a-subagent case**, with a fake `resolveName` that
+  reproduces the host's root-anchored behaviour, so the regression cannot come back
+  unnoticed.
+
 ## 1.1.0 — 2026-12-10
 
 Reporting what actually happened, addressing by name, and re-tasking in one call.

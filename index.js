@@ -47,6 +47,7 @@ const CHILD_ITEM = {
     route: { type: 'string' },
     parent: { type: 'string' },
     depth: { type: 'number' },
+    path: { type: 'string' },
   },
 }
 
@@ -107,12 +108,21 @@ function project(agents, entry, position, withRoute) {
   if (entry.mode !== 'continuable') return undefined
   const route = withRoute ? routeOf(agents, entry.id) : undefined
   const name = typeof entry.name === 'string' && entry.name !== '' ? entry.name : undefined
+  // One address per row. A direct child is addressed by its own name; a deeper
+  // member is addressed by its path from you, because its bare name may be
+  // reused in another branch and the bare name alone would then be a guess.
+  const address =
+    entry.depth > 1 && typeof entry.path === 'string'
+      ? { path: entry.path }
+      : name === undefined
+        ? {}
+        : { name }
   return {
     kind: 'child',
     id: entry.id,
     label: entry.label,
     status: statusOf(agents, entry.id),
-    ...(name === undefined ? {} : { name }),
+    ...address,
     ...(route === undefined ? {} : { route }),
     ...at,
   }
@@ -126,18 +136,90 @@ function renderEntry(entry) {
   const depth = entry.depth === undefined ? '' : `  depth=${entry.depth}`
   const route = entry.route === undefined ? '' : `  ${entry.route}`
   const name = entry.name === undefined ? '' : `  name=${entry.name}`
-  return `${entry.id}  ${entry.status}  ${JSON.stringify(entry.label)}${name}${route}${depth}`
+  const path = entry.path === undefined ? '' : `  path=${entry.path}`
+  return `${entry.id}  ${entry.status}  ${JSON.stringify(entry.label)}${name}${path}${route}${depth}`
+}
+
+/** The shape the Harness accepts as one name segment; a Session id is longer. */
+const NAME_SHAPE = /^[a-z][a-z0-9-]{0,31}$/u
+
+/** Whether a reference could be a tree name at all, or must be a Session id. */
+function looksLikeName(reference) {
+  if (typeof reference !== 'string' || reference === '') return false
+  return reference.split('/').every((segment) => NAME_SHAPE.test(segment))
 }
 
 /**
- * Resolve a caller-supplied reference to a durable session id. Names resolve
- * through the tree catalogs; text that is not a name is handed back unchanged
- * as an id, so this is a strict superset of plain id addressing. Older hosts
- * without `resolveName` simply take the text as an id.
+ * Resolve a name inside the caller's own subtree, the way `list_subagents`
+ * showed it.
+ *
+ * `ctx.subagents.resolveName` anchors at the tree ROOT: a caller that is itself
+ * a subagent hands it `verify-leaf-a`, the lookup starts at the root's direct
+ * children, misses, and the text comes back unchanged to be used as a Session
+ * id — so the name the caller was shown is not a name it can address. Walking
+ * the caller's own catalog (which is what `list_subagents` reads) makes the
+ * displayed name the addressable one. A name that genuinely matches more than
+ * one member below the caller is reported instead of quietly picking a branch;
+ * a direct child still wins, because that is what the default listing shows.
+ *
+ * @returns the matching Session id, or undefined when the text names nothing here.
+ */
+async function resolveInSubtree(ctx, caller, reference, signal) {
+  if (typeof ctx.subagents.listDescendants !== 'function') return undefined
+  const rows = await ctx.subagents.listDescendants(caller.id, signal)
+  const matches = []
+  for (const row of rows) {
+    if (row.kind !== 'child') continue
+    const name = typeof row.name === 'string' && row.name !== '' ? row.name : undefined
+    if (name === undefined) continue
+    if (name === reference || row.path === reference) matches.push(row)
+  }
+  if (matches.length === 0) return undefined
+  if (matches.length === 1) return matches[0].id
+  const direct = matches.filter((row) => row.depth === 1)
+  if (direct.length === 1) return direct[0].id
+  const listed = matches
+    .map((row) => `${row.id}${row.path === undefined ? '' : ` (${row.path})`}`)
+    .join(', ')
+  throw new Error(
+    `subagent_id ${JSON.stringify(reference)} matches ${matches.length} subagents below you; ` +
+      `address one by id: ${listed}`,
+  )
+}
+
+/**
+ * Resolve a caller-supplied reference to a durable session id. A name resolves
+ * in the caller's own subtree first, then through the host, which also covers
+ * the root-relative path and `lead`; anything that is not name-shaped is used
+ * as a Session id unchanged, so this stays a strict superset of id addressing.
+ * Older hosts without `resolveName` simply take the text as an id.
  */
 async function resolveTarget(ctx, caller, reference, signal) {
+  if (!looksLikeName(reference)) return reference
+  const local = await resolveInSubtree(ctx, caller, reference, signal)
+  if (local !== undefined) return local
   if (typeof ctx.subagents.resolveName !== 'function') return reference
   return ctx.subagents.resolveName(caller, reference, signal)
+}
+
+/**
+ * Reject a target that is neither loaded nor one of the caller's descendants.
+ *
+ * `interrupt` returns silently for an id it holds no activation for, and that
+ * silence is indistinguishable from a cold descendant that simply has nothing
+ * to stop: the first is a wrong target, the second is the truth. Only the
+ * ambiguous case pays for a catalog walk, so the common paths stay as cheap as
+ * they were.
+ */
+async function ensureKnown(ctx, caller, target, reference, tool, signal) {
+  if (ctx.agents.get(target) !== undefined) return
+  if (typeof ctx.subagents.listDescendants !== 'function') return
+  const rows = await ctx.subagents.listDescendants(caller.id, signal)
+  if (rows.some((row) => row.id === target)) return
+  throw new Error(
+    `${tool}: ${JSON.stringify(reference)} is not a subagent below you and nothing is loaded under that id; ` +
+      'list_subagents shows what you can address',
+  )
 }
 
 /** Whether one message is still waiting in an inbox, or undefined when unobservable. */
@@ -202,7 +284,9 @@ export function apply(ctx) {
       'List subagents below you, with their ids, names, labels and status. ' +
       'running means it is working; inactive means it is not working right now, which does not mean it is gone. ' +
       'You are notified when a subagent finishes, so there is no need to poll. ' +
-      'Use the id or the name with send_subagent_message, redirect_subagent or interrupt_subagent, ' +
+      'The name shown is the address the other tools accept: a direct child by its name, ' +
+      'a deeper member by its path (the names from you down to it). ' +
+      'Use that id, name or path with send_subagent_message, redirect_subagent or interrupt_subagent, ' +
       'or list_agents for the whole tree from the root with path names.',
     parameters: {
       type: 'object',
@@ -260,7 +344,8 @@ export function apply(ctx) {
       properties: {
         subagent_id: {
           type: 'string',
-          description: 'The id or name of a subagent in your tree, from list_subagents.',
+          description:
+            'The id, name or path of a subagent in your tree, exactly as list_subagents showed it.',
         },
         message: { type: 'string', description: 'The message to deliver.' },
         wait_ms: {
@@ -325,7 +410,7 @@ export function apply(ctx) {
         subagent_id: {
           type: 'string',
           description:
-            'The id or name of a subagent created under you: a direct child or any deeper descendant.',
+            'The id, name or path of a subagent created under you: a direct child or any deeper descendant, as list_subagents showed it.',
         },
       },
     },
@@ -354,6 +439,7 @@ export function apply(ctx) {
     async execute(args, exec) {
       const caller = requireAgent(exec, 'interrupt_subagent')
       const target = await resolveTarget(ctx, caller, args.subagent_id, exec.signal)
+      await ensureKnown(ctx, caller, target, args.subagent_id, 'interrupt_subagent', exec.signal)
       const state = targetState(ctx.agents, target)
       ctx.subagents.interrupt(target, { kind: 'ancestor', agent: caller })
       return { interrupted: state === 'running', state }
@@ -379,7 +465,8 @@ export function apply(ctx) {
       properties: {
         subagent_id: {
           type: 'string',
-          description: 'The id or name of a subagent created under you, from list_subagents.',
+          description:
+            'The id, name or path of a subagent created under you, exactly as list_subagents showed it.',
         },
         message: { type: 'string', description: 'The new instruction to hand it after stopping.' },
       },
@@ -410,6 +497,7 @@ export function apply(ctx) {
     async execute(args, exec) {
       const caller = requireAgent(exec, 'redirect_subagent')
       const target = await resolveTarget(ctx, caller, args.subagent_id, exec.signal)
+      await ensureKnown(ctx, caller, target, args.subagent_id, 'redirect_subagent', exec.signal)
       const state = targetState(ctx.agents, target)
       if (state === 'running') {
         ctx.subagents.interrupt(target, { kind: 'ancestor', agent: caller })

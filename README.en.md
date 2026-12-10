@@ -31,14 +31,16 @@ Once it is installed, one `list_subagents` call returns a line per subagent:
 
 ```
 3b0f9c1e  running   "review the patch"  name=reviewer  depth=1
-7d2a44b0  inactive  "check the tests"   depth=2
+7d2a44b0  inactive  "check the tests"   path=reviewer/checker  depth=2
 ```
 
-Left to right: the id, the current status, the task in quotes, the name it can be addressed by (only when it has one), and the depth. `depth=1` is one you started, `depth=2` is one it started. `running` means a turn is executing; `inactive` only means no turn is running at this moment, not that the subagent is gone, and a message wakes it.
+Left to right: the id, the current status, the task in quotes, the name it can be addressed by, and the depth. `depth=1` is one you started, `depth=2` is one it started. `running` means a turn is executing; `inactive` only means no turn is running at this moment, not that the subagent is gone, and a message wakes it.
+
+That name segment is the address the other three tools accept, so copy it as shown: a subagent you started directly is addressed by `name=`, a deeper one by `path=` (the names from you down to it, joined with slashes). The two forms exist because a deeper name can be reused on another branch, where the bare name alone would no longer say which one is meant.
 
 If `dsh-subagent-route` is installed as well, each line also carries the provider and model it is on, so you can decide whether to move it.
 
-Messaging, stopping and re-briefing all take an id (or that name) and, where it applies, one sentence. What they report is what actually happened, not just "submitted": if you interrupt a subagent that had nothing running, you are told nothing was stopped instead of being handed a fake success, and if a message has not been picked up yet, you are told it is still waiting in the inbox.
+Messaging, stopping and re-briefing all take an address (or an id) and, where it applies, one sentence. What they report is what actually happened, not just "submitted": if you interrupt a subagent that had nothing running, you are told nothing was stopped instead of being handed a fake success, and if a message has not been picked up yet, you are told it is still waiting in the inbox. An address that is neither running nor under you fails outright, rather than answering "nothing was running" — the two sound alike, but one is a wrong address and the other is the truth.
 
 Re-briefing gets its own tool because it has to happen as one step: stop the current turn, wait for it to really stop, then hand over the new instruction. Split across two calls, the new line can land as steering into the very work being cancelled rather than as a fresh task.
 
