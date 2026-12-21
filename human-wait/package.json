@@ -2,7 +2,7 @@
   "name": "dsh-human-wait",
   "version": "0.2.6",
   "description": "Stops the 120-second PTC run limit from expiring while DSH waits for your answer, plan review or approval.",
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "author": {
     "name": "SpaceRelay",
     "url": "https://github.com/SpaceRelay"

@@ -96,4 +96,4 @@ DSH 里，智能体可以把一部分活交给另一个智能体去做，被派�
 
 ## 许可
 
-MIT，见 [LICENSE](./LICENSE)。源码与问题反馈：[github.com/SpaceRelay/dsh-subagent-control](https://github.com/SpaceRelay/dsh-subagent-control)。
+MITNC-1.0，见 [LICENSE](./LICENSE)。源码与问题反馈：[github.com/SpaceRelay/dsh-subagent-control](https://github.com/SpaceRelay/dsh-subagent-control)。

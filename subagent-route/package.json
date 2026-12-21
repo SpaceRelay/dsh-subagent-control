@@ -2,7 +2,7 @@
   "name": "dsh-subagent-route",
   "version": "1.0.3",
   "description": "Lets any agent send a subagent to a specific provider and model, in any conversation, old or new.",
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "author": {
     "name": "SpaceRelay",
     "url": "https://github.com/SpaceRelay"

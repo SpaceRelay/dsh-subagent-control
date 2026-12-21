@@ -147,4 +147,4 @@ How the host half and the browser half divide the work, why not a byte of the pa
 
 ## License
 
-MIT
+MITNC-1.0

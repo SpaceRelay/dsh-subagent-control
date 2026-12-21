@@ -2,7 +2,7 @@
   "name": "dsh-team-limits",
   "version": "2.2.0",
   "description": "Set the Agent Team task limit and whether new sessions start with teams on.",
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "author": {
     "name": "SpaceRelay",
     "url": "https://github.com/SpaceRelay"

@@ -26,7 +26,7 @@
   "bugs": {
     "url": "https://github.com/SpaceRelay/dsh-subagent-control/issues"
   },
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "engines": {
     "node": "^22.19.0 || >=24.0.0",
     "dsh": ">=0.2.1-rc.1 <0.3.0-0"
