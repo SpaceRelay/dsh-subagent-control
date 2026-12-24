@@ -156,10 +156,11 @@ function makeStore(overrides = {}) {
 function makeCtx(store) {
   const state = { handler: undefined, channel: undefined, disposers: [] }
   const ctx = {
-    // The route is gated on `connection` alone so a deferred data service can
-    // never silently disable the feature; data services resolve per request.
+    // The route is gated on `connection` and `webServer` so a deferred data
+    // service can never silently disable the feature; data services resolve per
+    // request. connection.rpc.handle registers on the webServer of this scope.
     inject(services, run) {
-      assert.deepEqual(services, ['connection'])
+      assert.deepEqual(services, ['connection', 'webServer'])
       run({
         get(service) {
           if (service === 'connection') {
@@ -174,6 +175,9 @@ function makeCtx(store) {
                 },
               },
             }
+          }
+          if (service === 'webServer') {
+            return { register: () => () => {} }
           }
           return undefined
         },

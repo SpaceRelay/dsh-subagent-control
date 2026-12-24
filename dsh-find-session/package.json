@@ -1,6 +1,6 @@
 {
   "name": "dsh-find-session",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "Keyword find for the conversation: in-session find bar plus a cross-session results panel, with highlight, jump and filters · 会话上下文关键词查找",
   "icon": "./assets/icon.svg",
   "keywords": [
@@ -29,7 +29,7 @@
   "license": "SEE LICENSE IN LICENSE",
   "engines": {
     "node": "^22.19.0 || >=24.0.0",
-    "dsh": ">=0.2.1-rc.1 <0.3.0-0"
+    "dsh": ">=0.2.1-rc.1"
   },
   "type": "module",
   "main": "lib/index.js",

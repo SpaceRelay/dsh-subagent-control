@@ -152,6 +152,7 @@ function fakeContext(form, remote) {
         },
       },
       effect: (fn) => fn(),
+      get: (name) => (name === 'remote.models' ? remote.models : undefined),
       remote,
     },
   }
@@ -209,7 +210,9 @@ async function page(values, groups = [ALPHA_X, BETA_Y], options = {}) {
   const remote = options.remote ?? fakeRemote(groups, options)
   const { ctx, registered } = fakeContext(form, remote)
   module.apply(ctx)
-  const view = mount(registered[0].component, { view: options.view ?? 'page', configForm: form, remote })
+  // Mount with the props the host spreads from the slot's inject(), so the
+  // catalogue resolver built in apply() is exercised the way the app uses it.
+  const view = mount(registered[0].component, { view: options.view ?? 'page', ...registered[0].meta.inject() })
   const first = view.render()
   await settle()
   return { form, remote, view, page: view.render(), first, registered, module }
@@ -336,6 +339,37 @@ describe('client bundle', () => {
     const tree = mount(registered[0].component, { view: 'page' }).render()
     assert.equal(tree.type, 'p')
     assert.equal(tree.props.className, 'dsr-foot')
+  })
+
+  it('reads the catalogue from remote.models.catalog on DSH 0.3', async () => {
+    const remote = {
+      asked: 0,
+      models: {
+        async catalog() {
+          remote.asked += 1
+          return { ok: true, value: { groups: [ALPHA_X, BETA_Y], failures: [] } }
+        },
+      },
+    }
+    const { page: tree, remote: used } = await page({ allowedModels: [] }, [], { remote })
+    const text = markup(tree)
+    assert.ok(text.includes('alpha / model-x'))
+    assert.ok(text.includes('beta / model-y'))
+    assert.equal(used.asked, 1)
+  })
+
+  it('reads the catalogue from remote.models.catalog even when remote.session is gone', async () => {
+    const remote = {
+      asked: 0,
+      models: {
+        async catalog() {
+          remote.asked += 1
+          return { ok: true, value: { groups: [ALPHA_X], failures: [] } }
+        },
+      },
+    }
+    const { page: tree } = await page({ allowedModels: [] }, [], { remote })
+    assert.ok(markup(tree).includes('alpha / model-x'))
   })
 
   it('stays quiet when the settings service is missing', () => {

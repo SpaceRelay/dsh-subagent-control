@@ -277,8 +277,36 @@ window.__ModuleLoader__.load({
       var dirty = !sameRoutes(draft, savedRoutes)
       var dirtyRef = { current: dirty }
 
+      function catalogApi() {
+        // DSH 0.3 moved the catalogue to remote.models.catalog(); 0.2.x keeps it
+        // on remote.session.modelCatalog(). Try the host-provided resolver first
+        // (it reads remote.models without needing it in this bundle's inject
+        // list, so 0.2.x still loads), then the two shapes directly.
+        if (typeof props.catalog === 'function') {
+          try {
+            var viaHost = props.catalog()
+            if (typeof viaHost === 'function') return viaHost
+          } catch (caught) {
+            // fall through to the prop-based lookups
+          }
+        }
+        if (remote !== null && typeof remote === 'object') {
+          try {
+            if (remote.models && typeof remote.models.catalog === 'function') {
+              return function () { return remote.models.catalog() }
+            }
+          } catch (caught) {
+            // a traceable remote may refuse an undeclared namespace; try the old shape
+          }
+          if (remote.session && typeof remote.session.modelCatalog === 'function') {
+            return function () { return remote.session.modelCatalog() }
+          }
+        }
+        return undefined
+      }
+
       function loadCatalog() {
-        var api = remote !== null && remote.session ? remote.session.modelCatalog : undefined
+        var api = catalogApi()
         if (typeof api !== 'function') {
           setCatalog({ status: 'error', groups: [], partial: false, message: t('listFailed') })
           return
@@ -507,6 +535,24 @@ window.__ModuleLoader__.load({
           return
         }
         var remote = ctx.remote
+        // Read the catalogue namespace without adding remote.models to inject:
+        // on DSH 0.2.x that service does not exist, and a required inject would
+        // keep this bundle from starting at all.
+        var catalog = function () {
+          var models
+          try {
+            models = ctx.get('remote.models')
+          } catch (caught) {
+            models = undefined
+          }
+          if (models !== null && models !== undefined && typeof models.catalog === 'function') {
+            return function () { return models.catalog() }
+          }
+          if (remote !== null && remote !== undefined && remote.session && typeof remote.session.modelCatalog === 'function') {
+            return function () { return remote.session.modelCatalog() }
+          }
+          return undefined
+        }
         ctx.effect(
           function () {
             return forms.whileServed([NS], function () {
@@ -516,7 +562,7 @@ window.__ModuleLoader__.load({
                     name: 'plugins.bundle.config',
                     key: 'dsh-subagent-route',
                     inject: function () {
-                      return { configForm: form, remote: remote }
+                      return { configForm: form, remote: remote, catalog: catalog }
                     },
                   },
                   SubagentRoutePage,

@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.1.5 — 2026-12-25
+
+DSH 0.3 compatibility. No behaviour change on 0.2.x.
+
+- The RPC channel is now gated on `connection` and `webServer`, and the service is read with
+  `scope.get('connection')` instead of `scope.root.connection`. Cordis 4.2 (DSH 0.3) has no
+  `ctx.root`; the old accessor threw and was swallowed, leaving the host half with no channel
+  (HTTP 404 on the browser's calls). The webServer dependency is what
+  `connection.rpc.handle` registers its route on in both host lines.
+- `engines.dsh` opened to `>=0.2.1-rc.1` (no upper bound), so the plugin installs on
+  0.3.0-rc.5 and later without a profile exemption.
+
 ## 0.1.4 — 2026-11-15
 
 Documentation only, no behaviour change.

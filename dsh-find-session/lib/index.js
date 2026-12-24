@@ -558,15 +558,18 @@ function writeDiagnostics(payload) {
   }
 }
 
-  // Gate the route on `connection` alone, exactly like the shipped plugins do:
-  // a deferred service that never mounts would otherwise silently disable the
-  // whole feature. The data services are resolved per request instead, so a
-  // late-mounted store still works and a missing one reports a clear error.
-  ctx.inject(['connection'], (scope) => {
+  // Gate the route on `connection` and `webServer`, exactly like the shipped
+  // plugins do: a deferred service that never mounts would otherwise silently
+  // disable the whole feature, and connection.rpc.handle registers its route on
+  // the webServer of the context that read the service. The data services are
+  // resolved per request instead, so a late-mounted store still works and a
+  // missing one reports a clear error.
+  ctx.inject(['connection', 'webServer'], (scope) => {
     try {
-    // Mirror the shipped plugins: `scope.root.connection` is the proven accessor
-    // in this profile, with `scope.get` as the fallback for other host shapes.
-    const connection = scope.root?.connection ?? scope.get('connection')
+    // `scope.get` reads the service without the inject trap; ctx.root does not
+    // exist on Cordis 4.2 (DSH 0.3), and `scope.connection` would need the
+    // inject declaration at this scope, so the explicit get is the portable form.
+    const connection = scope.get('connection')
     if (connection === undefined || connection === null) {
       ctx.logger?.warn?.('[dsh-find-session] connection service unavailable; routes not registered')
       return

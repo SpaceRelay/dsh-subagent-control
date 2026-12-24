@@ -1,6 +1,6 @@
 {
   "name": "dsh-subagent-route",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "description": "Lets any agent send a subagent to a specific provider and model, in any conversation, old or new.",
   "license": "SEE LICENSE IN LICENSE",
   "author": {
@@ -49,7 +49,7 @@
   ],
   "engines": {
     "node": "^22.19.0 || >=24.0.0",
-    "dsh": ">=0.2.1-rc.1 <0.3.0-0"
+    "dsh": ">=0.2.1-rc.1"
   },
   "publishConfig": {
     "access": "public"

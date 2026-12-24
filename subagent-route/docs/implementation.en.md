@@ -124,9 +124,10 @@ It is not the same list as the official one in DSH settings. The official list i
 conversation record and only affects new conversations; this one is a runtime switch, takes effect
 immediately, and governs `subagent_route` and `switch_subagent_model` alike.
 
-The list is not typed in by hand: it is ticked out of the live model catalogue,
-`ctx.remote.session.modelCatalog()` — the same source the official settings page reads — so renamed
-providers and withdrawn models show up on their own. A route that is stored but no longer offered is
+The list is not typed in by hand: it is ticked out of the live model catalogue the host offers —
+`remote.models.catalog()` on DSH 0.3, falling back to `remote.session.modelCatalog()` on 0.2.x — the
+same source the official settings page reads — so renamed providers and withdrawn models show up on
+their own. A route that is stored but no longer offered is
 not silently dropped: it appears under "no longer offered" and only disappears from the config once
 it is unticked. When the catalogue cannot be read the page shows the reason and a retry button
 instead of an empty list.

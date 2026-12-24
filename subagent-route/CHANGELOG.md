@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.0.4 — 2026-12-25
+
+DSH 0.3 compatibility for the settings page. The host tools are unchanged.
+
+- The settings page now reads the model catalogue from `remote.models.catalog()` on DSH 0.3, where
+  `remote.session.modelCatalog()` no longer exists, and falls back to the old `session.modelCatalog()`
+  on 0.2.x. The namespace is resolved with `ctx.get('remote.models')` rather than added to
+  `inject`, so the bundle still starts on 0.2.x where that service is absent. On 0.3 the page used to
+  stop at the error state with only a retry button.
+- `engines.dsh` opened to `>=0.2.1-rc.1` (no upper bound), so the plugin installs on
+  0.3.0-rc.5 and later without a profile exemption.
+
 ## 1.0.3 — 2026-12-09
 
 - **New tool `switch_subagent_model`.** A subagent that is already running can be moved onto another
