@@ -136,7 +136,7 @@ Neither suite goes online or touches real sessions: they build fixtures in a tem
 
 ## Compatibility
 
-- `engines.dsh`: `>=0.2.1-rc.1 <0.3.0-0` (measured on 0.2.2-rc.5: the web host and the desktop build's `dsh-desktop-runtime` 0.2.2-rc.5).
+- `engines.dsh`: `>=0.2.1-rc.1` (no upper bound; measured on 0.2.2-rc.5, 0.3.0-rc.5 and 0.4.0-alpha.1).
 - `engines.node`: `>=24`.
 - When it is not compatible the host marks the row `disabled` at startup and prints a warning; let it through with
   `dsh plugin --profile <p> allow-version dsh-subagent-delete@0.1.0 --dsh-version <exact> --accept-risk`.

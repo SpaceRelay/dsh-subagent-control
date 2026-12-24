@@ -39,7 +39,7 @@ The subagent deleter: delete or restore **one** subagent at the header's "N suba
 
 ## Version and output contract
 
-- `engines.dsh >=0.2.1-rc.1 <0.3.0-0`, `engines.node >=24`; the host composes the patch layer from `dsh.bundle` and loads the browser half per `dsh.client.platform = 'web'` (the desktop build loads the same bundle).
+- `engines.dsh >=0.2.1-rc.1` (no upper bound), `engines.node >=24`; the host composes the patch layer from `dsh.bundle` and loads the browser half per `dsh.client.platform = 'web'` (the desktop build loads the same bundle).
 - The tool output has a fixed schema (`ok / dryRun / entryId / parentId / deleted[] / refused{code,message}`); a refusal is not an exception but `ok: false`.
 - The trash manifest `entry.json` is version `1`; its fields are in the README.
 

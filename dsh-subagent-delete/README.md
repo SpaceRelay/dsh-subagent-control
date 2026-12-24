@@ -136,7 +136,7 @@ npm test    # 宿主半 58 项 + 浏览器半 28 项
 
 ## 兼容性
 
-- `engines.dsh`: `>=0.2.1-rc.1 <0.3.0-0`（实测 0.2.2-rc.5：Web 宿主与桌面版 `dsh-desktop-runtime` 0.2.2-rc.5）。
+- `engines.dsh`: `>=0.2.1-rc.1`（不设上界；实测 0.2.2-rc.5、0.3.0-rc.5、0.4.0-alpha.1）。
 - `engines.node`: `>=24`。
 - 不兼容时宿主会在启动时把该行标成 `disabled` 并打印告警；用
   `dsh plugin --profile <p> allow-version dsh-subagent-delete@0.1.0 --dsh-version <exact> --accept-risk` 放行。

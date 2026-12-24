@@ -1,6 +1,6 @@
 {
   "name": "dsh-team-limits",
-  "version": "2.2.0",
+  "version": "2.2.1",
   "description": "Set the Agent Team task limit and whether new sessions start with teams on.",
   "license": "SEE LICENSE IN LICENSE",
   "author": {
@@ -48,7 +48,7 @@
   ],
   "engines": {
     "node": "^22.19.0 || >=24.0.0",
-    "dsh": ">=0.2.2-rc.1 <0.3.0-0"
+    "dsh": ">=0.2.2-rc.1"
   },
   "scripts": {
     "test": "node test/smoke.mjs"

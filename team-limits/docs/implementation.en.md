@@ -59,7 +59,7 @@ done, so the cleanup happens exactly once.
 ## Version boundary
 
 Installing 1.3.x on 0.2.2 pushes three fields the row no longer accepts and trips
-`TEAM_INVALID_CONFIG`. 2.0.0 therefore narrows `engines.dsh` to `>=0.2.2-rc.1 <0.3.0-0`; users on
+`TEAM_INVALID_CONFIG`. 2.0.0 therefore raised the floor to `>=0.2.2-rc.1` (no upper bound since 2.2.1); users on
 0.2.1 stay on 1.3.x.
 
 ## Uninstall behaviour

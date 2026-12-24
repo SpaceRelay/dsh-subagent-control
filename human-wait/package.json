@@ -1,6 +1,6 @@
 {
   "name": "dsh-human-wait",
-  "version": "0.2.6",
+  "version": "0.2.7",
   "description": "Stops the 120-second PTC run limit from expiring while DSH waits for your answer, plan review or approval.",
   "license": "SEE LICENSE IN LICENSE",
   "author": {
@@ -64,7 +64,7 @@
   },
   "engines": {
     "node": "^22.19.0 || >=24.0.0",
-    "dsh": ">=0.2.1-rc.1 <0.3.0-0"
+    "dsh": ">=0.2.1-rc.1"
   },
   "publishConfig": {
     "access": "public"

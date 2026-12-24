@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.7 — 2026-12-24
+
+Opened the DSH range; no code changes.
+
+- `engines.dsh` is now `>=0.2.1-rc.1` (the `<0.3.0-0` upper bound is gone).
+- Verified unchanged on DSH 0.3.0-rc.5 and 0.4.0-alpha.1: `ptcRuntime.run`, `userQuestions.ask`/`askTimed` and `approval.request` are wrapped.
+
 ## 0.2.6 — 2026-11-23
 
 The settings-page description now says what the plugin does in plain words, without the internal

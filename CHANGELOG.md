@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.2 — 2026-12-24
+
+Opened the DSH range; no code changes.
+
+- `engines.dsh` is now `>=0.2.1-rc.1` (the `<0.3.0-0` upper bound is gone), so DSH 0.3.0-rc.5 and 0.4.0-alpha.1 accept the bundle without an exemption.
+- Verified unchanged on 0.3.0-rc.5 and 0.4.0-alpha.1 in a throwaway profile: the four tools register and the service calls they make resolve.
+
 ## 1.1.1 — 2026-12-11
 
 A subagent can now address its own children by the name it was shown.

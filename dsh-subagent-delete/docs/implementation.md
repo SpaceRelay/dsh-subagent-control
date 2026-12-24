@@ -39,7 +39,7 @@
 
 ## 版本与输出契约
 
-- `engines.dsh >=0.2.1-rc.1 <0.3.0-0`、`engines.node >=24`；宿主按 `dsh.bundle` 合成 patch 层，按 `dsh.client.platform = 'web'` 加载浏览器半（桌面版加载同一份 bundle）。
+- `engines.dsh >=0.2.1-rc.1`（不设上界）、`engines.node >=24`；宿主按 `dsh.bundle` 合成 patch 层，按 `dsh.client.platform = 'web'` 加载浏览器半（桌面版加载同一份 bundle）。
 - 工具输出固定 schema（`ok / dryRun / entryId / parentId / deleted[] / refused{code,message}`），拒绝不走异常而是 `ok: false`。
 - 回收站清册 `entry.json` 版本号 `1`，字段见 README。
 

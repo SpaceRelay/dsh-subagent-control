@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.2 — 2026-12-24
+
+Opened the DSH range; no code changes.
+
+- `engines.dsh` is now `>=0.2.1-rc.1` (the `<0.3.0-0` upper bound is gone).
+- Verified unchanged on DSH 0.3.0-rc.5 and 0.4.0-alpha.1: the agents wrappers attach and `POST /api/dsh-subagent-delete/state` answers `ok: true`.
+
 ## 0.1.1 — 2026-12-09
 
 Version bump only, to verify the tag-driven release workflow. No code changes.

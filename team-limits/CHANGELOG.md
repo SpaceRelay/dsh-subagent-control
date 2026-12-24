@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.2.1 — 2026-12-24
+
+Opened the DSH range; no code changes.
+
+- `engines.dsh` is now `>=0.2.2-rc.1` (the `<0.3.0-0` upper bound is gone).
+- Verified unchanged on DSH 0.3.0-rc.5 and 0.4.0-alpha.1: on a fresh profile it writes the `agent-team` row (`maxTasks: 256`, `defaultEnabled: false`) into `cordis.patch.yml`.
+
 ## 2.2.0 — 2026-11-22
 
 “Start new sessions with teams on” now holds for every new conversation, not just the ones DSH
