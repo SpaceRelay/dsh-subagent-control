@@ -103,4 +103,4 @@ DSH 派子代理时会带上一份“这次用哪个渠道哪个模型”的设�
 
 ## 许可
 
-MITNC-1.0，见 [LICENSE](./LICENSE)。问题反馈：[github.com/SpaceRelay/dsh-subagent-control/issues](https://github.com/SpaceRelay/dsh-subagent-control/issues)
+MITNC-1.1，见 [LICENSE](./LICENSE)。问题反馈：[github.com/SpaceRelay/dsh-subagent-control/issues](https://github.com/SpaceRelay/dsh-subagent-control/issues)

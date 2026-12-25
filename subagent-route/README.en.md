@@ -104,4 +104,4 @@ How it works, the two settings and the acceptance record: [docs/implementation.e
 
 ## Licence
 
-MITNC-1.0, see [LICENSE](./LICENSE). Issues: [github.com/SpaceRelay/dsh-subagent-control/issues](https://github.com/SpaceRelay/dsh-subagent-control/issues)
+MITNC-1.1, see [LICENSE](./LICENSE). Issues: [github.com/SpaceRelay/dsh-subagent-control/issues](https://github.com/SpaceRelay/dsh-subagent-control/issues)

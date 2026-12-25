@@ -69,4 +69,4 @@ Implementation, `cordis.patch.yml` overrides, tests and the acceptance record: [
 
 ## License
 
-MITNC-1.0
+MITNC-1.1
