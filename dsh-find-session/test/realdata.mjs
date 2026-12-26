@@ -9,12 +9,13 @@
  * Run: node test/realdata.mjs [query]
  */
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import zlib from 'node:zlib'
 
 import { apply } from '../lib/index.js'
 
-const SESSIONS_ROOT = 'C:/Users/<user>/.dsh/sessions'
+const SESSIONS_ROOT = process.env.DSH_SESSIONS_ROOT ?? path.join(os.homedir(), '.dsh', 'sessions')
 
 /** Decode one `session.v4.jsonl.zstd` file into its events. */
 function readLog(dir) {
