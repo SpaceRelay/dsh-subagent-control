@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.3 — 2026-12-26
+
+Documentation only; no code changes.
+
+- The install examples in both READMEs now use a placeholder path instead of a local workspace path.
+- Refreshed the package on npm so the published README carries the corrected examples.
+
 ## 0.1.2 — 2026-12-24
 
 Opened the DSH range; no code changes.
