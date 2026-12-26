@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.2.0 — 2026-12-26
+
+Batch deletion, durable hiding after purge, and a subagent list that tells the truth.
+
+- **Batch delete in the header panel.** Tick several rows and delete the selection, delete every subtree that has no running member (`inactive`), or delete all. Each batch becomes one recoverable trash entry. A selected subtree is always taken whole; `inactive` skips a subtree that contains any running member and reports which ones were skipped.
+- **Delete all can stop running subagents.** `mode: "all"` with `interruptRunning: true` interrupts running members deepest-first, waits up to 20 seconds for the tree to go quiet, then moves everything that is left. Without the flag a running target is still refused with nothing moved.
+- **Purge is permanent.** The plugin keeps a durable tombstone ledger at `<dshHome>/subagent-delete/tombstones.json`. Restore removes a tombstone; purge marks it permanent. Permanently purged rows no longer come back in the header count or the subagent list after the trash entry is gone or the host restarts.
+- **The live subagent list is filtered at the service.** The plugin wraps `ctx.subagents.listDescendants` (and `listChildren` when the host provides it), so tools such as `list_agents` no longer show deleted or permanently purged rows. Restoring a row brings it back.
+- New HTTP routes: `POST /delete-batch`, `POST /purge-batch`, `POST /purge-all`. `/state` now also returns `tombstones`.
+- Batch trash toolbar: purge selected entries or empty the whole trash, each behind an explicit confirmation.
+- **`delete_subagent` names are resolved relative to the calling agent.** The host's `resolveName` only understands root-relative paths, `lead` and raw Session ids; a short name was passed through as a possible id and reported as a missing stored session. The tool now tries the caller-relative address first, then the root-relative path; an unknown name is refused as `not-found`. Real-host acceptance covered deleting by id, short name and full path, plus the `child-running` refusal.
+- Host self-test is now 164 checks; the browser smoke suite adds batch-selection, confirmation, payload, skipped-notice and busy-state coverage.
+
 ## 0.1.3 — 2026-12-26
 
 Documentation only; no code changes.

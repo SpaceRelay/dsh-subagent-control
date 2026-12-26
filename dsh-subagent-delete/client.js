@@ -35,7 +35,7 @@
         'trigger.badge': '{count} 个已删除',
         'panel.title': '子代理',
         'panel.empty': '这个会话还没有子代理',
-        'panel.hint': '删除后移入本机回收站，计数立即同步。',
+        'panel.hint': '删除后移入本机回收站；彻底删除后仍保持隐藏。',
         'panel.loading': '正在读取…',
         'row.running': '正在运行',
         'row.inactive': '未运行',
@@ -52,6 +52,19 @@
         'action.purge': '彻底删除',
         'action.purging': '正在彻底删除…',
         'action.cancel': '取消',
+        'action.deleteSelected': '删除选中（{count}）',
+        'action.deleteInactive': '删除未运行',
+        'action.deleteAll': '全部删除（含运行中）',
+        'action.confirmDeleteInactive': '确认删除所有未运行的子代理？',
+        'action.confirmDeleteAll': '确认先打断、再删除全部子代理？',
+        'action.working': '处理中…',
+        'action.purgeSelected': '彻底删除选中（{count}）',
+        'action.purgeAll': '清空回收站',
+        'action.confirmPurgeSelected': '确认彻底删除选中的 {count} 项？',
+        'action.confirmPurgeAll': '确认清空回收站？此操作不可恢复。',
+        'row.select': '选择 {name}',
+        'notice.skipped': '已跳过 {count} 个仍有成员在运行的子代理：{names}',
+        'notice.purgePartial': '有 {count} 项未能彻底删除，请重试。',
         'trash.title': '已删除',
         'trash.empty': '没有已删除的子代理',
         'error.prefix': '操作失败：',
@@ -62,7 +75,7 @@
         'trigger.badge': '{count} deleted',
         'panel.title': 'Subagents',
         'panel.empty': 'This session has no subagents yet',
-        'panel.hint': 'Deleting moves a subagent to the local trash; the count follows at once.',
+        'panel.hint': 'Deleting moves a subagent to the local trash; purged entries stay hidden.',
         'panel.loading': 'Reading…',
         'row.running': 'Running',
         'row.inactive': 'Not running',
@@ -79,6 +92,19 @@
         'action.purge': 'Delete forever',
         'action.purging': 'Deleting forever…',
         'action.cancel': 'Cancel',
+        'action.deleteSelected': 'Delete selected ({count})',
+        'action.deleteInactive': 'Delete inactive',
+        'action.deleteAll': 'Delete all (including running)',
+        'action.confirmDeleteInactive': 'Delete every inactive subagent?',
+        'action.confirmDeleteAll': 'Stop and then delete every subagent?',
+        'action.working': 'Working…',
+        'action.purgeSelected': 'Delete selected forever ({count})',
+        'action.purgeAll': 'Empty trash',
+        'action.confirmPurgeSelected': 'Permanently delete the {count} selected entries?',
+        'action.confirmPurgeAll': 'Empty the trash? This cannot be undone.',
+        'row.select': 'Select {name}',
+        'notice.skipped': 'Skipped {count} subagent(s) that still have a running member: {names}',
+        'notice.purgePartial': '{count} entr(y/ies) could not be purged; try again.',
         'trash.title': 'Deleted',
         'trash.empty': 'Nothing deleted',
         'error.prefix': 'Failed: ',
@@ -143,7 +169,7 @@
 
       /* -------------------------------------------------- tombstone store */
 
-      var store = { entries: [], loaded: false, error: undefined, headerMode: 'additive', version: 0 }
+      var store = { entries: [], tombstones: [], loaded: false, error: undefined, headerMode: 'additive', version: 0 }
       var listeners = new Set()
       var inflight
 
@@ -170,6 +196,7 @@
         if (inflight !== undefined) return inflight
         inflight = call('/state').then(function (data) {
           store.entries = Array.isArray(data.trash) ? data.trash : []
+          store.tombstones = Array.isArray(data.tombstones) ? data.tombstones.filter(function (id) { return typeof id === 'string' }) : []
           store.headerMode = data.headerMode === 'shadow' ? 'shadow' : 'additive'
           store.error = undefined
           store.loaded = true
@@ -244,10 +271,11 @@
         return Object.assign({}, state, { projectionsBySession: next })
       }
 
-      /** Child ids currently sitting in the trash. */
+      /** Child ids hidden by the durable book (trashed or already purged). */
       var hidden = new Set()
       function hiddenIds() {
         hidden.clear()
+        for (var tIndex = 0; tIndex < store.tombstones.length; tIndex += 1) hidden.add(store.tombstones[tIndex])
         for (var index = 0; index < store.entries.length; index += 1) {
           var ids = store.entries[index].childIds
           if (!Array.isArray(ids)) continue
@@ -348,6 +376,13 @@
         rowName: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: 13, lineHeight: '17px' },
         rowMeta: { color: 'var(--dsw-alias-label-tertiary, #8a8f98)', fontSize: 12, lineHeight: '17px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
         actions: { display: 'inline-flex', gap: 4, flex: 'none' },
+        check: { flex: 'none', width: 14, height: 14, margin: 0, accentColor: 'var(--dsw-alias-state-error-primary, #f85149)', cursor: 'pointer' },
+        toolbar: { display: 'flex', flexWrap: 'wrap', gap: 4, padding: '6px 7px 2px' },
+        toolbarButton: {
+          flex: '1 1 auto', border: '1px solid var(--dsw-alias-border-l2, rgba(255,255,255,0.16))',
+          background: 'transparent', color: 'inherit', borderRadius: 'var(--dsw-radius-sm, 8px)', padding: '4px 8px',
+          fontSize: 11, lineHeight: '16px', cursor: 'pointer',
+        },
         button: {
           flex: 'none', border: '1px solid var(--dsw-alias-border-l2, rgba(255,255,255,0.16))',
           background: 'transparent', color: 'inherit', borderRadius: 'var(--dsw-radius-sm, 8px)', padding: '3px 8px',
@@ -356,6 +391,7 @@
         buttonDanger: { borderColor: 'var(--dsw-alias-state-error-secondary, rgba(248,81,73,0.6))', color: 'var(--dsw-alias-state-error-primary, #f85149)' },
         hint: { padding: '4px 7px 8px', color: 'var(--dsw-alias-label-tertiary, #8a8f98)', fontSize: 12, lineHeight: '17px' },
         error: { margin: '4px 7px 8px', padding: '6px 8px', borderRadius: 'var(--dsw-radius-sm, 8px)', color: 'var(--dsw-alias-state-error-primary, #f85149)', background: 'var(--dsw-alias-interactive-bg-hover-danger, rgba(242,90,90,0.12))', fontSize: 12, lineHeight: '17px', wordBreak: 'break-word' },
+        notice: { margin: '4px 7px 8px', padding: '6px 8px', borderRadius: 'var(--dsw-radius-sm, 8px)', color: 'var(--dsw-alias-state-warning-primary, #d29922)', background: 'rgba(210,153,34,0.12)', fontSize: 12, lineHeight: '17px', wordBreak: 'break-word' },
         divider: { height: 1, margin: '6px 4px', background: 'var(--dsw-alias-border-l2, rgba(255,255,255,0.08))' },
       }
 
@@ -386,6 +422,16 @@
         if (row.childCount > 0) meta.push(t('row.below', { count: row.childCount }))
         var running = row.activity === 'running'
         return el('div', { style: S.row, 'data-dsh-subagent-delete-row': row.id },
+          el('input', {
+            type: 'checkbox',
+            style: S.check,
+            checked: props.selected === true,
+            disabled: running || props.disabled === true,
+            title: running ? t('row.running') : t('row.select', { name: name }),
+            'aria-label': t('row.select', { name: name }),
+            'data-dsh-subagent-delete-select': row.id,
+            onChange: props.onToggle,
+          }),
           el('div', { style: S.rowMain },
             el('div', { style: S.rowName, title: row.id }, name),
             el('div', { style: S.rowMeta }, meta.join(' · ')),
@@ -397,16 +443,16 @@
                   type: 'button',
                   'data-dsh-subagent-delete-action': 'cascade',
                   style: Object.assign({}, S.button, S.buttonDanger),
-                  disabled: busy,
+                  disabled: busy || props.disabled === true,
                   onClick: props.onCascade,
                 }, busy ? t('action.deleting') : t('action.cascade')),
-                el('button', { type: 'button', 'data-dsh-subagent-delete-action': 'cancel', style: S.button, disabled: busy, onClick: props.onCancel }, t('action.cancel')),
+                el('button', { type: 'button', 'data-dsh-subagent-delete-action': 'cancel', style: S.button, disabled: busy || props.disabled === true, onClick: props.onCancel }, t('action.cancel')),
               )
             : el('button', {
                 type: 'button',
                 'data-dsh-subagent-delete-action': 'delete',
                 style: Object.assign({}, S.button, S.buttonDanger),
-                disabled: busy || running,
+                disabled: busy || running || props.disabled === true,
                 title: running ? t('row.running') : undefined,
                 onClick: props.onDelete,
               }, busy ? t('action.deleting') : t('action.delete')),
@@ -422,6 +468,15 @@
         var title = entry.label !== undefined && entry.label !== '' ? entry.label : entry.childIds.join(', ')
         var stamp = new Date(entry.deletedAt === undefined ? Date.now() : entry.deletedAt).toLocaleString()
         return el('div', { style: S.row, 'data-dsh-subagent-delete-entry': entry.entryId },
+          el('input', {
+            type: 'checkbox',
+            style: S.check,
+            checked: props.selected === true,
+            disabled: props.disabled === true,
+            'aria-label': t('row.select', { name: title }),
+            'data-dsh-subagent-delete-select-entry': entry.entryId,
+            onChange: props.onToggle,
+          }),
           el('div', { style: S.rowMain },
             el('div', { style: S.rowName, title: entry.entryId }, title),
             el('div', { style: S.rowMeta }, entry.childIds.length + ' · ' + stamp),
@@ -429,14 +484,14 @@
           confirming
             ? el('span', { style: S.actions },
                 el('button', {
-                  type: 'button', 'data-dsh-subagent-delete-action': 'purge', style: Object.assign({}, S.button, S.buttonDanger), disabled: busy,
+                  type: 'button', 'data-dsh-subagent-delete-action': 'purge', style: Object.assign({}, S.button, S.buttonDanger), disabled: busy || props.disabled === true,
                   onClick: props.onPurge,
                 }, busy ? t('action.purging') : t('action.purge')),
-                el('button', { type: 'button', 'data-dsh-subagent-delete-action': 'cancel', style: S.button, disabled: busy, onClick: props.onCancel }, t('action.cancel')),
+                el('button', { type: 'button', 'data-dsh-subagent-delete-action': 'cancel', style: S.button, disabled: busy || props.disabled === true, onClick: props.onCancel }, t('action.cancel')),
               )
             : el('span', { style: S.actions },
-                el('button', { type: 'button', 'data-dsh-subagent-delete-action': 'restore', style: S.button, disabled: busy, onClick: props.onRestore }, busy ? t('action.restoring') : t('action.restore')),
-                el('button', { type: 'button', 'data-dsh-subagent-delete-action': 'ask-purge', style: S.button, disabled: busy, onClick: props.onAskPurge }, t('action.purge')),
+                el('button', { type: 'button', 'data-dsh-subagent-delete-action': 'restore', style: S.button, disabled: busy || props.disabled === true, onClick: props.onRestore }, busy ? t('action.restoring') : t('action.restore')),
+                el('button', { type: 'button', 'data-dsh-subagent-delete-action': 'ask-purge', style: S.button, disabled: busy || props.disabled === true, onClick: props.onAskPurge }, t('action.purge')),
               ),
         )
       }
@@ -492,6 +547,18 @@
         var purgePair = useState(undefined)
         var purge = purgePair[0]
         var setPurge = purgePair[1]
+        var selectedPair = useState([])
+        var selected = selectedPair[0]
+        var setSelected = selectedPair[1]
+        var trashSelectedPair = useState([])
+        var trashSelected = trashSelectedPair[0]
+        var setTrashSelected = trashSelectedPair[1]
+        var confirmBatchPair = useState(undefined)
+        var confirmBatch = confirmBatchPair[0]
+        var setConfirmBatch = confirmBatchPair[1]
+        var noticePair = useState(undefined)
+        var notice = noticePair[0]
+        var setNotice = noticePair[1]
         var triggerRef = useRef(null)
 
         useEffect(function () {
@@ -530,7 +597,7 @@
               label: entry.label,
               mode: entry.mode,
               activity: running ? 'running' : 'inactive',
-              childCount: Array.isArray(ownCatalog) ? ownCatalog.length : 0,
+              childCount: Array.isArray(ownCatalog) ? ownCatalog.filter(function (child) { return child !== null && typeof child === 'object' && !gone.has(child.id) }).length : 0,
             })
           }
           return result
@@ -540,7 +607,12 @@
           var result = []
           for (var index = 0; index < store.entries.length; index += 1) {
             var entry = store.entries[index]
-            if (entry.parentId === sessionId) result.push(entry)
+            // The tool can be called by a lead that is itself a subagent of
+            // this browser session. scopeId is the owning conversation;
+            // parentId is only the direct catalog parent (and the fallback
+            // for state written before scopeId existed).
+            var owner = typeof entry.scopeId === 'string' && entry.scopeId !== '' ? entry.scopeId : entry.parentId
+            if (owner === sessionId) result.push(entry)
           }
           return result
         }, [revision, sessionId])
@@ -557,6 +629,7 @@
           var top = rect === undefined ? 44 : rect.bottom + 5
           setAnchor({ left: left, top: top })
           setError(undefined)
+          setNotice(undefined)
           setOpen(true)
           refresh()
         }
@@ -565,6 +638,8 @@
           setOpen(false)
           setConfirm(undefined)
           setPurge(undefined)
+          setConfirmBatch(undefined)
+          setNotice(undefined)
         }
 
         useEffect(function () {
@@ -588,26 +663,33 @@
         }, [open])
 
         var afterMutation = function () {
-          refresh()
-          republish()
-          try {
-            if (pluginCtx !== undefined && pluginCtx !== null && pluginCtx.sessions !== undefined
-              && typeof pluginCtx.sessions.refreshProjections === 'function') {
-              pluginCtx.sessions.refreshProjections(sessionId)
+          // The durable book must be in the client store before the snapshot is
+          // republished: otherwise a purged id briefly comes back to life.
+          return refresh().then(function () {
+            republish()
+            try {
+              if (pluginCtx !== undefined && pluginCtx !== null && pluginCtx.sessions !== undefined
+                && typeof pluginCtx.sessions.refreshProjections === 'function') {
+                pluginCtx.sessions.refreshProjections(sessionId)
+              }
+            } catch (failure) {
+              console.error('[subagent-delete] projection refresh failed:', failure)
             }
-          } catch (failure) {
-            console.error('[subagent-delete] projection refresh failed:', failure)
-          }
+          })
+        }
+
+        var failureText = function (failure) {
+          return t('error.prefix') + String(failure && failure.message ? failure.message : failure)
         }
 
         var removeChild = function (row, cascade) {
           setBusy({ kind: 'delete', id: row.id })
           setError(undefined)
+          setNotice(undefined)
           var body = cascade === true ? { childId: row.id, cascade: true } : { childId: row.id }
           call('/delete', body).then(function () {
-            setBusy(undefined)
             setConfirm(undefined)
-            afterMutation()
+            return afterMutation().then(function () { setBusy(undefined) })
           }, function (failure) {
             if (failure !== undefined && failure !== null && failure.code === 'has-children' && cascade !== true) {
               setBusy(undefined)
@@ -618,46 +700,114 @@
               // A catalog row whose session directory is already gone: the
               // parent id is what lets the host drop the row.
               return call('/delete', { childId: row.id, parentId: sessionId }).then(function () {
-                setBusy(undefined)
                 setConfirm(undefined)
-                afterMutation()
+                return afterMutation().then(function () { setBusy(undefined) })
               }, function (second) {
                 setBusy(undefined)
-                setError(t('error.prefix') + String(second && second.message ? second.message : second))
+                setError(failureText(second))
               })
             }
             setBusy(undefined)
-            setError(t('error.prefix') + String(failure && failure.message ? failure.message : failure))
+            setError(failureText(failure))
           })
         }
 
         var restoreEntry = function (entry) {
           setBusy({ kind: 'restore', id: entry.entryId })
           setError(undefined)
+          setNotice(undefined)
           call('/restore', { entryId: entry.entryId }).then(function () {
-            setBusy(undefined)
-            afterMutation()
+            setTrashSelected(function (previous) { return previous.filter(function (id) { return id !== entry.entryId }) })
+            return afterMutation().then(function () { setBusy(undefined) })
           }, function (failure) {
             setBusy(undefined)
-            setError(t('error.prefix') + String(failure && failure.message ? failure.message : failure))
+            setError(failureText(failure))
           })
         }
 
         var purgeEntry = function (entry) {
           setBusy({ kind: 'purge', id: entry.entryId })
           setError(undefined)
+          setNotice(undefined)
           call('/purge', { entryId: entry.entryId }).then(function () {
-            setBusy(undefined)
             setPurge(undefined)
-            afterMutation()
+            setTrashSelected(function (previous) { return previous.filter(function (id) { return id !== entry.entryId }) })
+            return afterMutation().then(function () { setBusy(undefined) })
           }, function (failure) {
             setBusy(undefined)
-            setError(t('error.prefix') + String(failure && failure.message ? failure.message : failure))
+            setError(failureText(failure))
+            afterMutation()
+          })
+        }
+
+        var runBatchDelete = function (mode) {
+          var ids = []
+          for (var index = 0; index < rows.length; index += 1) {
+            var row = rows[index]
+            if (row.activity !== 'running' && selected.indexOf(row.id) !== -1) ids.push(row.id)
+          }
+          if (mode === 'selected' && ids.length === 0) return
+          var body = { parentId: sessionId, mode: mode }
+          if (mode === 'selected') body.childIds = ids
+          if (mode === 'all') body.interruptRunning = true
+          setBusy({ kind: 'batch-delete', id: mode })
+          setError(undefined)
+          setNotice(undefined)
+          setConfirmBatch(undefined)
+          call('/delete-batch', body).then(function (result) {
+            setSelected([])
+            var skipped = result !== null && result !== undefined && Array.isArray(result.skipped) ? result.skipped : []
+            if (skipped.length > 0) {
+              setNotice(t('notice.skipped', {
+                count: skipped.length,
+                names: skipped.map(function (entry) { return entry.label !== undefined && entry.label !== '' ? entry.label : entry.id }).join('、'),
+              }))
+            }
+            return afterMutation().then(function () { setBusy(undefined) })
+          }, function (failure) {
+            setBusy(undefined)
+            setError(failureText(failure))
+            // An interrupted "delete all" can time out after some agents have
+            // already stopped; their rows must reflect the new state at once.
+            afterMutation()
+          })
+        }
+
+        var runBatchPurge = function (kind) {
+          var ids = trashSelected.slice()
+          if (kind === 'selected' && ids.length === 0) return
+          setBusy({ kind: 'batch-purge', id: kind })
+          setError(undefined)
+          setNotice(undefined)
+          var request = kind === 'all' ? call('/purge-all', {}) : call('/purge-batch', { entryIds: ids })
+          request.then(function (result) {
+            setConfirmBatch(undefined)
+            setTrashSelected([])
+            var failed = result !== null && result !== undefined && Array.isArray(result.failed) ? result.failed : []
+            if (failed.length > 0) setError(t('error.prefix') + t('notice.purgePartial', { count: failed.length }))
+            return afterMutation().then(function () { setBusy(undefined) })
+          }, function (failure) {
+            setBusy(undefined)
+            setError(failureText(failure))
+            afterMutation()
           })
         }
 
         if (addressedChild || listedChild) return null
 
+        var anyBusy = busy !== undefined
+        var effectiveSelected = selected.filter(function (id) {
+          for (var index = 0; index < rows.length; index += 1) {
+            if (rows[index].id === id && rows[index].activity !== 'running') return true
+          }
+          return false
+        })
+        var effectiveTrashSelected = trashSelected.filter(function (entryId) {
+          for (var index = 0; index < trash.length; index += 1) {
+            if (trash[index].entryId === entryId) return true
+          }
+          return false
+        })
         var deletedCount = trash.length
         var label = t('trigger.label')
         var trigger = el('button', {
@@ -685,39 +835,146 @@
         } else {
           body.push(el('div', { key: 'hint', style: S.hint }, t('panel.hint')))
           rows.forEach(function (row) {
+            var rowBusy = busy !== undefined && busy.kind === 'delete' && busy.id === row.id
             body.push(el(ChildRow, {
               key: 'row:' + row.id,
               row: row,
               t: t,
-              busy: busy !== undefined && busy.kind === 'delete' && busy.id === row.id,
+              busy: rowBusy,
+              disabled: anyBusy,
+              selected: effectiveSelected.indexOf(row.id) !== -1,
               confirming: confirm !== undefined && confirm.id === row.id,
+              onToggle: function () {
+                setConfirm(undefined)
+                setSelected(function (previous) {
+                  if (previous.indexOf(row.id) !== -1) return previous.filter(function (id) { return id !== row.id })
+                  return previous.concat([row.id])
+                })
+              },
               onDelete: function () { removeChild(row, false) },
               onCascade: function () { removeChild(row, true) },
               onCancel: function () { setConfirm(undefined) },
             }))
           })
+          var batchBusy = busy !== undefined && busy.kind === 'batch-delete'
+          var toolbar = []
+          if (confirmBatch === 'inactive' || confirmBatch === 'all') {
+            toolbar.push(el('button', {
+              key: 'confirm-batch',
+              type: 'button',
+              'data-dsh-subagent-delete-action': confirmBatch === 'inactive' ? 'confirm-delete-inactive' : 'confirm-delete-all',
+              style: Object.assign({}, S.toolbarButton, S.buttonDanger),
+              disabled: anyBusy,
+              onClick: function () { runBatchDelete(confirmBatch) },
+            }, confirmBatch === 'inactive' ? t('action.confirmDeleteInactive') : t('action.confirmDeleteAll')))
+            toolbar.push(el('button', {
+              key: 'cancel-batch',
+              type: 'button',
+              'data-dsh-subagent-delete-action': 'cancel-batch',
+              style: S.toolbarButton,
+              disabled: anyBusy,
+              onClick: function () { setConfirmBatch(undefined) },
+            }, t('action.cancel')))
+          } else {
+            toolbar.push(el('button', {
+              key: 'delete-selected',
+              type: 'button',
+              'data-dsh-subagent-delete-action': 'delete-selected',
+              style: effectiveSelected.length > 0 ? Object.assign({}, S.toolbarButton, S.buttonDanger) : S.toolbarButton,
+              disabled: anyBusy || effectiveSelected.length === 0,
+              onClick: function () { runBatchDelete('selected') },
+            }, batchBusy && busy.id === 'selected' ? t('action.working') : t('action.deleteSelected', { count: effectiveSelected.length })))
+            toolbar.push(el('button', {
+              key: 'delete-inactive',
+              type: 'button',
+              'data-dsh-subagent-delete-action': 'delete-inactive',
+              style: Object.assign({}, S.toolbarButton, S.buttonDanger),
+              disabled: anyBusy,
+              onClick: function () { setConfirmBatch('inactive'); setError(undefined); setNotice(undefined) },
+            }, batchBusy && busy.id === 'inactive' ? t('action.working') : t('action.deleteInactive')))
+            toolbar.push(el('button', {
+              key: 'delete-all',
+              type: 'button',
+              'data-dsh-subagent-delete-action': 'delete-all',
+              style: Object.assign({}, S.toolbarButton, S.buttonDanger),
+              disabled: anyBusy,
+              onClick: function () { setConfirmBatch('all'); setError(undefined); setNotice(undefined) },
+            }, batchBusy && busy.id === 'all' ? t('action.working') : t('action.deleteAll')))
+          }
+          body.push(el('div', { key: 'subagent-toolbar', style: S.toolbar }, toolbar))
         }
 
         if (trash.length > 0) {
           body.push(el('div', { key: 'divider', style: S.divider }))
           body.push(el('div', { key: 'trashTitle', style: S.sectionTitle }, t('trash.title')))
           trash.forEach(function (entry) {
+            var rowBusy = busy !== undefined && (busy.kind === 'restore' || busy.kind === 'purge') && busy.id === entry.entryId
             body.push(el(TrashRow, {
               key: 'trash:' + entry.entryId,
               entry: entry,
               t: t,
-              busy: busy !== undefined && (busy.kind === 'restore' || busy.kind === 'purge') && busy.id === entry.entryId,
+              busy: rowBusy,
+              disabled: anyBusy,
+              selected: effectiveTrashSelected.indexOf(entry.entryId) !== -1,
               confirming: purge !== undefined && purge.id === entry.entryId,
+              onToggle: function () {
+                setPurge(undefined)
+                setTrashSelected(function (previous) {
+                  if (previous.indexOf(entry.entryId) !== -1) return previous.filter(function (id) { return id !== entry.entryId })
+                  return previous.concat([entry.entryId])
+                })
+              },
               onRestore: function () { restoreEntry(entry) },
               onAskPurge: function () { setPurge({ id: entry.entryId }) },
               onPurge: function () { purgeEntry(entry) },
               onCancel: function () { setPurge(undefined) },
             }))
           })
+          var purgeBusy = busy !== undefined && busy.kind === 'batch-purge'
+          var trashToolbar = []
+          if (confirmBatch === 'purge-selected' || confirmBatch === 'purge-all') {
+            trashToolbar.push(el('button', {
+              key: 'confirm-purge-batch',
+              type: 'button',
+              'data-dsh-subagent-delete-action': confirmBatch === 'purge-selected' ? 'confirm-purge-selected' : 'confirm-purge-all',
+              style: Object.assign({}, S.toolbarButton, S.buttonDanger),
+              disabled: anyBusy || (confirmBatch === 'purge-selected' && effectiveTrashSelected.length === 0),
+              onClick: function () { runBatchPurge(confirmBatch === 'purge-all' ? 'all' : 'selected') },
+            }, confirmBatch === 'purge-selected'
+              ? t('action.confirmPurgeSelected', { count: effectiveTrashSelected.length })
+              : t('action.confirmPurgeAll')))
+            trashToolbar.push(el('button', {
+              key: 'cancel-purge-batch',
+              type: 'button',
+              'data-dsh-subagent-delete-action': 'cancel-batch',
+              style: S.toolbarButton,
+              disabled: anyBusy,
+              onClick: function () { setConfirmBatch(undefined) },
+            }, t('action.cancel')))
+          } else {
+            trashToolbar.push(el('button', {
+              key: 'purge-selected',
+              type: 'button',
+              'data-dsh-subagent-delete-action': 'purge-selected',
+              style: effectiveTrashSelected.length > 0 ? Object.assign({}, S.toolbarButton, S.buttonDanger) : S.toolbarButton,
+              disabled: anyBusy || effectiveTrashSelected.length === 0,
+              onClick: function () { setConfirmBatch('purge-selected'); setError(undefined); setNotice(undefined) },
+            }, purgeBusy && busy.id === 'selected' ? t('action.working') : t('action.purgeSelected', { count: effectiveTrashSelected.length })))
+            trashToolbar.push(el('button', {
+              key: 'purge-all',
+              type: 'button',
+              'data-dsh-subagent-delete-action': 'purge-all',
+              style: Object.assign({}, S.toolbarButton, S.buttonDanger),
+              disabled: anyBusy,
+              onClick: function () { setConfirmBatch('purge-all'); setError(undefined); setNotice(undefined) },
+            }, purgeBusy && busy.id === 'all' ? t('action.working') : t('action.purgeAll')))
+          }
+          body.push(el('div', { key: 'trash-toolbar', style: S.toolbar }, trashToolbar))
         } else if (store.loaded) {
           body.push(el('div', { key: 'trashEmpty', style: S.hint }, t('trash.empty')))
         }
 
+        if (notice !== undefined) body.push(el('div', { key: 'notice', style: S.notice }, notice))
         if (error !== undefined) body.push(el('div', { key: 'error', style: S.error }, error))
 
         var menu = el('div', {

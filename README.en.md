@@ -67,7 +67,7 @@ Turn them on one by one under **Settings → Plugins → Installed → `dsh-suba
 - [dsh-human-wait](https://github.com/SpaceRelay/dsh-subagent-control/tree/main/human-wait) — stop the 120-second run limit from expiring while DSH waits for your answer, plan review or approval
 - [dsh-find-session](https://github.com/SpaceRelay/dsh-subagent-control/tree/main/dsh-find-session) — find text in the conversation or across every session
 - [dsh-subagent-route](https://github.com/SpaceRelay/dsh-subagent-control/tree/main/subagent-route) — send a subagent to another provider or model from any conversation, and move one that is already running
-- [dsh-subagent-delete](https://github.com/SpaceRelay/dsh-subagent-control/tree/main/dsh-subagent-delete) — delete the subagents you do not want one at a time, into a local trash you can restore from, with the header count following
+- [dsh-subagent-delete](https://github.com/SpaceRelay/dsh-subagent-control/tree/main/dsh-subagent-delete) — delete the subagents you do not want one at a time or in batches (including delete-all, which stops running ones first), into a local trash you can restore from; the header count and subagent lists follow, and a permanent purge stays hidden
 
 They each do one thing, so they are five separate packages: install the one you want. None of them come with this package.
 

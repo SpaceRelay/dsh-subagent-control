@@ -62,7 +62,15 @@ const fetchCalls = []
 globalThis.fetch = async (url, init) => {
   fetchCalls.push({ url, body: init?.body })
   const payload = url.endsWith('/state')
-    ? { ok: true, trash: [{ entryId: 'e1', parentId: 'parent', childIds: ['child-b'], label: 'Beta (deleted)', deletedAt: 1, restorable: true }] }
+    ? {
+        ok: true,
+        tombstones: ['child-b', 'child-p'],
+        trash: [
+          { entryId: 'e1', parentId: 'parent', childIds: ['child-b'], label: 'Beta (deleted)', deletedAt: 1, restorable: true },
+          { entryId: 'e2', parentId: 'batch-parent', childIds: ['old-a'], label: 'Old A', deletedAt: 2, restorable: true },
+          { entryId: 'e3', parentId: 'lead-agent', scopeId: 'batch-parent', childIds: ['old-b', 'old-b1'], label: 'Old B', deletedAt: 3, restorable: true },
+        ],
+      }
     : { ok: true }
   return { ok: true, status: 200, async json() { return payload } }
 }
@@ -132,6 +140,7 @@ const state = {
     parent: { state: 'idle', error: null, values: { subagentCatalog: [
       { id: 'child-a', name: 'alpha', label: 'Alpha', mode: 'continuable' },
       { id: 'child-b', name: 'beta', label: 'Beta', mode: 'one-shot' },
+      { id: 'child-p', name: 'purged', label: 'Purged', mode: 'one-shot' },
     ] } },
     'child-a': { state: 'idle', error: null, values: { subagentCatalog: [{ id: 'grand', mode: 'one-shot' }] } },
   },
@@ -161,6 +170,19 @@ const byId = {
   'child-b': { id: 'child-b', origin: 'subagent', running: false },
 }
 const statuses = new Map([['child-a', { running: true }]])
+
+projections['batch-parent'] = {
+  state: 'idle',
+  error: null,
+  values: { subagentCatalog: [
+    { id: 'bp-a', name: 'alpha', label: 'Alpha', mode: 'continuable' },
+    { id: 'bp-b', name: 'beta', label: 'Beta', mode: 'one-shot' },
+    { id: 'bp-c', name: 'gamma', label: 'Gamma', mode: 'continuable' },
+  ] },
+}
+projections['bp-a'] = { state: 'idle', error: null, values: { subagentCatalog: [{ id: 'bp-a1', name: 'nested', label: 'Nested', mode: 'one-shot' }] } }
+byId['batch-parent'] = { id: 'batch-parent', origin: 'root', running: false }
+statuses.set('bp-b', { running: true })
 
 function props(sessionId) {
   return {
@@ -298,4 +320,155 @@ const restoreCall = fetchCalls.find((call) => call.url.endsWith('/restore'))
 assert.ok(restoreCall !== undefined, 'restore posts to the host half')
 assert.deepEqual(JSON.parse(restoreCall.body), { entryId: 'e1' }, 'restore body addresses the trash entry')
 
-console.log('client smoke: PASS (28 checks)')
+/* ------------------------------------------------- batch delete & trash UI */
+
+function nodeWith(tree, predicate) {
+  let found
+  walk(tree, (node) => { if (found === undefined && predicate(node)) found = node })
+  return found
+}
+
+function actionNode(tree, action) {
+  const node = nodeWith(tree, (candidate) => candidate.props?.['data-dsh-subagent-delete-action'] === action)
+  assert.ok(node !== undefined, `action ${action} is rendered`)
+  return node
+}
+
+function attrNode(tree, attribute, value) {
+  const node = nodeWith(tree, (candidate) => candidate.props?.[attribute] === value)
+  assert.ok(node !== undefined, `${attribute}=${value} is rendered`)
+  return node
+}
+
+const anchor = { left: 10, top: 40 }
+const batchOpen = await renderSettled([0, true, anchor], 'batch-parent')
+assert.deepEqual(
+  ['bp-a', 'bp-b', 'bp-c'].map((id) => attrNode(batchOpen, 'data-dsh-subagent-delete-row', id).props['data-dsh-subagent-delete-row']),
+  ['bp-a', 'bp-b', 'bp-c'],
+  'batch fixture lists its three live children',
+)
+assert.equal(attrNode(batchOpen, 'data-dsh-subagent-delete-select', 'bp-b').props.disabled, true, 'a running row cannot be ticked')
+assert.equal(attrNode(batchOpen, 'data-dsh-subagent-delete-select', 'bp-a').props.disabled, false, 'an inactive row can be ticked')
+assert.equal(actionNode(batchOpen, 'delete-selected').props.disabled, true, 'delete-selected is disabled with nothing selected')
+assert.equal(textOf(actionNode(batchOpen, 'delete-selected')).includes('（0）'), true, 'selection count starts at zero')
+assert.equal(textOf(actionNode(batchOpen, 'delete-inactive')).includes('未运行'), true, 'inactive batch action is labelled')
+assert.equal(textOf(actionNode(batchOpen, 'delete-all')).includes('全部删除'), true, 'delete-all action is labelled')
+
+/* Ticking a row only stages it; nothing reaches the host before a button press. */
+let before = fetchCalls.length
+attrNode(batchOpen, 'data-dsh-subagent-delete-select', 'bp-a').props.onChange()
+assert.equal(fetchCalls.length, before, 'ticking a row posts nothing')
+assert.equal(effects.some((entry) => entry[0] === 'setState' && entry[1] === 5 && entry[2] === undefined), true, 'ticking closes any row confirmation')
+const toggle = effects.filter((entry) => entry[0] === 'setState' && entry[1] === 7).pop()
+assert.ok(toggle !== undefined && typeof toggle[2] === 'function', 'ticking updates the selection')
+assert.deepEqual(toggle[2]([]), ['bp-a'], 'ticking adds the row id')
+assert.deepEqual(toggle[2](['bp-a']), [], 'ticking an already selected row removes it')
+
+/* Requesting a batch delete only arms a confirmation; it never posts directly. */
+before = fetchCalls.length
+actionNode(batchOpen, 'delete-inactive').props.onClick()
+assert.equal(fetchCalls.length, before, 'delete-inactive asks for confirmation first')
+assert.equal(effects.some((entry) => entry[0] === 'setState' && entry[1] === 9 && entry[2] === 'inactive'), true, 'delete-inactive arms its confirmation')
+before = fetchCalls.length
+actionNode(batchOpen, 'delete-all').props.onClick()
+assert.equal(fetchCalls.length, before, 'delete-all asks for confirmation first')
+assert.equal(effects.some((entry) => entry[0] === 'setState' && entry[1] === 9 && entry[2] === 'all'), true, 'delete-all arms its confirmation')
+
+/* Selected batch: the running row is dropped even if it was staged. */
+const selectedView = await renderSettled([0, true, anchor, undefined, undefined, undefined, undefined, ['bp-a', 'bp-b']], 'batch-parent')
+const selectedButton = actionNode(selectedView, 'delete-selected')
+assert.equal(selectedButton.props.disabled, false, 'delete-selected enables for an inactive selection')
+assert.equal(textOf(selectedButton).includes('（1）'), true, 'selection count ignores the running row')
+before = fetchCalls.length
+selectedButton.props.onClick()
+await new Promise((done) => setTimeout(done, 0))
+const selectedCall = fetchCalls.slice(before).find((call) => call.url.endsWith('/delete-batch'))
+assert.ok(selectedCall !== undefined, 'selected batch posts to /delete-batch')
+assert.deepEqual(JSON.parse(selectedCall.body), { parentId: 'batch-parent', mode: 'selected', childIds: ['bp-a'] }, 'selected batch sends only deletable ids')
+assert.equal(effects.some((entry) => entry[0] === 'setState' && entry[1] === 7 && Array.isArray(entry[2]) && entry[2].length === 0), true, 'a completed batch clears the selection')
+
+/* Confirmed inactive batch, with a skipped running member reported back. */
+const scriptedFetch = globalThis.fetch
+globalThis.fetch = async (url, init) => {
+  if (String(url).endsWith('/delete-batch')) {
+    fetchCalls.push({ url: String(url), body: init?.body })
+    return { ok: true, status: 200, async json() { return { ok: true, skipped: [{ id: 'bp-b', label: 'Beta', reason: 'running' }] } } }
+  }
+  return scriptedFetch(url, init)
+}
+const inactiveView = await renderSettled([0, true, anchor, undefined, undefined, undefined, undefined, undefined, undefined, 'inactive'], 'batch-parent')
+assert.equal(actionNode(inactiveView, 'confirm-delete-inactive').props.disabled, false, 'confirmation button is enabled')
+before = fetchCalls.length
+actionNode(inactiveView, 'confirm-delete-inactive').props.onClick()
+await new Promise((done) => setTimeout(done, 0))
+await new Promise((done) => setTimeout(done, 0))
+globalThis.fetch = scriptedFetch
+const inactiveCall = fetchCalls.slice(before).find((call) => call.url.endsWith('/delete-batch'))
+assert.ok(inactiveCall !== undefined, 'confirmed inactive batch posts to /delete-batch')
+assert.deepEqual(JSON.parse(inactiveCall.body), { parentId: 'batch-parent', mode: 'inactive' }, 'inactive batch names its mode')
+const notice = effects.filter((entry) => entry[0] === 'setState' && entry[1] === 10).pop()
+assert.ok(notice !== undefined && typeof notice[2] === 'string' && notice[2].includes('Beta'), 'skipped running members are named in a notice')
+assert.equal(actionNode(inactiveView, 'cancel-batch').props.disabled, false, 'confirmation can be dismissed')
+
+/* Confirmed delete-all interrupts running members by explicit flag. */
+const allView = await renderSettled([0, true, anchor, undefined, undefined, undefined, undefined, undefined, undefined, 'all'], 'batch-parent')
+before = fetchCalls.length
+actionNode(allView, 'confirm-delete-all').props.onClick()
+await new Promise((done) => setTimeout(done, 0))
+const allCall = fetchCalls.slice(before).find((call) => call.url.endsWith('/delete-batch'))
+assert.ok(allCall !== undefined, 'confirmed delete-all posts to /delete-batch')
+assert.deepEqual(JSON.parse(allCall.body), { parentId: 'batch-parent', mode: 'all', interruptRunning: true }, 'delete-all explicitly allows interrupting running members')
+
+/* While a batch is in flight every control is disabled and the pressed action says so. */
+const busyView = await renderSettled([0, true, anchor, { kind: 'batch-delete', id: 'selected' }], 'batch-parent')
+for (const action of ['delete-selected', 'delete-inactive', 'delete-all']) {
+  assert.equal(actionNode(busyView, action).props.disabled, true, `${action} is disabled while busy`)
+}
+assert.equal(textOf(actionNode(busyView, 'delete-selected')).includes('处理中'), true, 'busy action shows working text')
+assert.equal(attrNode(busyView, 'data-dsh-subagent-delete-select', 'bp-a').props.disabled, true, 'row checkboxes are disabled while busy')
+assert.equal(actionNode(busyView, 'delete').props.disabled, true, 'row delete buttons are disabled while busy')
+
+/* Trash toolbar: only this parent's entries, staged selection, confirm, then POST. */
+const batchTrash = await renderSettled([0, true, anchor], 'batch-parent')
+assert.equal(attrNode(batchTrash, 'data-dsh-subagent-delete-entry', 'e2') !== undefined, true, 'first trash entry is listed')
+assert.equal(attrNode(batchTrash, 'data-dsh-subagent-delete-entry', 'e3') !== undefined, true, 'second trash entry is listed')
+assert.equal(nodeWith(batchTrash, (node) => node.props?.['data-dsh-subagent-delete-entry'] === 'e1') === undefined, true, 'another parent\'s trash is not listed')
+before = fetchCalls.length
+attrNode(batchTrash, 'data-dsh-subagent-delete-select-entry', 'e2').props.onChange()
+assert.equal(fetchCalls.length, before, 'ticking a trash entry posts nothing')
+const trashToggle = effects.filter((entry) => entry[0] === 'setState' && entry[1] === 8).pop()
+assert.ok(trashToggle !== undefined && typeof trashToggle[2] === 'function', 'ticking a trash entry updates its selection')
+assert.deepEqual(trashToggle[2]([]), ['e2'], 'ticking adds the trash entry id')
+before = fetchCalls.length
+actionNode(batchTrash, 'purge-selected').props.onClick()
+assert.equal(fetchCalls.length, before, 'purge-selected asks for confirmation first')
+assert.equal(effects.some((entry) => entry[0] === 'setState' && entry[1] === 9 && entry[2] === 'purge-selected'), true, 'purge-selected arms its confirmation')
+before = fetchCalls.length
+actionNode(batchTrash, 'purge-all').props.onClick()
+assert.equal(fetchCalls.length, before, 'purge-all asks for confirmation first')
+assert.equal(effects.some((entry) => entry[0] === 'setState' && entry[1] === 9 && entry[2] === 'purge-all'), true, 'purge-all arms its confirmation')
+
+const trashSelectedView = await renderSettled([0, true, anchor, undefined, undefined, undefined, undefined, undefined, ['e2', 'e3']], 'batch-parent')
+assert.equal(textOf(actionNode(trashSelectedView, 'purge-selected')).includes('（2）'), true, 'trash selection count is shown')
+const purgeSelectedView = await renderSettled([0, true, anchor, undefined, undefined, undefined, undefined, undefined, ['e2', 'e3'], 'purge-selected'], 'batch-parent')
+assert.equal(actionNode(purgeSelectedView, 'confirm-purge-selected').props.disabled, false, 'purge-selected confirm is enabled')
+before = fetchCalls.length
+actionNode(purgeSelectedView, 'confirm-purge-selected').props.onClick()
+await new Promise((done) => setTimeout(done, 0))
+const purgeSelectedCall = fetchCalls.slice(before).find((call) => call.url.endsWith('/purge-batch'))
+assert.ok(purgeSelectedCall !== undefined, 'confirmed selected purge posts to /purge-batch')
+assert.deepEqual(JSON.parse(purgeSelectedCall.body), { entryIds: ['e2', 'e3'] }, 'selected purge names its entries')
+assert.equal(effects.some((entry) => entry[0] === 'setState' && entry[1] === 8 && Array.isArray(entry[2]) && entry[2].length === 0), true, 'a completed purge clears the trash selection')
+
+const purgeEmptyConfirm = await renderSettled([0, true, anchor, undefined, undefined, undefined, undefined, undefined, [], 'purge-selected'], 'batch-parent')
+assert.equal(actionNode(purgeEmptyConfirm, 'confirm-purge-selected').props.disabled, true, 'purge-selected confirm stays disabled without a selection')
+
+const purgeAllView = await renderSettled([0, true, anchor, undefined, undefined, undefined, undefined, undefined, undefined, 'purge-all'], 'batch-parent')
+before = fetchCalls.length
+actionNode(purgeAllView, 'confirm-purge-all').props.onClick()
+await new Promise((done) => setTimeout(done, 0))
+const purgeAllCall = fetchCalls.slice(before).find((call) => call.url.endsWith('/purge-all'))
+assert.ok(purgeAllCall !== undefined, 'confirmed purge-all posts to /purge-all')
+assert.deepEqual(JSON.parse(purgeAllCall.body), {}, 'purge-all sends an empty body')
+
+console.log('client smoke: PASS (28 legacy checks + batch UI checks)')
