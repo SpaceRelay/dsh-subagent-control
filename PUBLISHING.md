@@ -61,7 +61,7 @@ If CI is unavailable, the interactive path still works:
 
 ## Companion packages
 
-Five companion packages ship from this repository, each with its own npm name,
+Six companion packages ship from this repository, each with its own npm name,
 its own workflow and its own tag prefix. The workflows sit next to `publish.yml`
 and use the same trusted-publisher setup with a different workflow filename and
 `working-directory`.
@@ -73,6 +73,7 @@ and use the same trusted-publisher setup with a different workflow filename and
 | `dsh-find-session/` | `dsh-find-session` | `publish-dsh-find-session.yml` | `dsh-find-session-v<version>` |
 | `subagent-route/` | `dsh-subagent-route` | `publish-subagent-route.yml` | `subagent-route-v<version>` |
 | `dsh-subagent-delete/` | `dsh-subagent-delete` | `publish-dsh-subagent-delete.yml` | `dsh-subagent-delete-v<version>` |
+| `dsh-ui-organize/` | `dsh-ui-organize` | `publish-dsh-ui-organize.yml` | `dsh-ui-organize-v<version>` |
 
 Trusted publishing can only be bound to a name that already exists on npm, so
 the **first** release of a new companion is published by hand:
@@ -90,11 +91,17 @@ later release goes through `git tag human-wait-v<version>`.
 The first release of the trusted publisher needs the workflow file to be on the
 default branch already, so push the new workflow before binding it.
 
+A package whose offline tests use devDependencies also needs
+`npm ci --ignore-scripts` before `npm test`; `dsh-ui-organize` is one. Its
+tarball still contains runtime files only because `files` is an allowlist and
+`package-lock.json` stays in the repository for reproducible CI installs.
+
 ### First-publish status
 
 | Package | First publish | Workflow takes over from |
 | --- | --- | --- |
 | `dsh-subagent-route` | 1.0.0, published by hand on 2026-11-24 | every release from 1.0.1 on, tagged `subagent-route-v<version>` |
+| `dsh-ui-organize` | 1.0.0, published by hand on 2026-12-28 | every release from 1.0.1 on, tagged `dsh-ui-organize-v<version>`, once its workflow is bound |
 
 The interactive publish left a `0.0.0-stage` stub version in the registry: the
 CLI reserves the name that way before the real upload lands. It carries no code
@@ -112,7 +119,7 @@ removes it if you want the version list to start at 1.0.0.
    not in this repository and not in `dshmarket`: it is
    [awesome-dsh-plugin/awesome-dsh-plugin](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin),
    where each plugin is one YAML file under `data/plugins/`. Write the file
-   into `submission/` here first (the six existing ones are the pattern), then
+   into `submission/` here first (the existing entries are the pattern), then
    open a pull request that adds it there — at most three entries per pull
    request. The file name comes from the entry's `url` — see `slugFor` in that
    repository's `scripts/lib/entries.mjs` — and has to match exactly, so copy it

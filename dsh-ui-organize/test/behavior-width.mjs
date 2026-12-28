@@ -1,0 +1,45 @@
+/* Offline behavioral checks: sidebar width bounds, drag, draft, and global mode. */
+import assert from 'node:assert/strict';
+import {makeApp} from './harness.mjs';
+import {stored,clean,button,openEdit,toolbar} from './helpers.mjs';
+const withApp=async(opts,fn)=>{const app=await makeApp(opts);let ok=false;try{await fn(app);ok=true;}finally{await app.dispose();}if(ok)clean(app);};
+const layout=app=>app.ctrl.state.layouts[0];
+const fire=(app,el,type)=>el.dispatchEvent(new app.w.Event(type,{bubbles:true}));
+
+await withApp({},async app=>{ const {ctrl,fns,w}=app; const max=Math.max(120,w.innerWidth-360); await app.mountSection();
+  let num=app.$('[data-dx-config] input[type=number]'), range=app.$('[data-dx-config] input[type=range]'), reset=button(app,app.$('[data-dx-config]'),'恢复默认宽度');
+  assert.equal(num.value,'280'); assert.equal(range.value,'280'); assert.equal(reset.disabled,true); assert.equal(num.max,String(max)); assert.equal(range.max,String(max));
+  num.value='255'; fire(app,num,'change'); await app.flush(); assert.equal(layout(app).width,255); assert.equal(ctrl.effectiveWidth,255); assert.equal(app.sidebar.style.width,'255px'); assert.equal(app.sidebar.style.getPropertyPriority('width'),'important'); assert.equal(stored(app).layouts[0].width,255); assert.equal(range.value,'255'); assert.equal(reset.disabled,false);
+  range.value='200'; fire(app,range,'input'); await app.flush(); assert.equal(layout(app).width,200); assert.equal(app.sidebar.style.width,'200px'); assert.equal(num.value,'200'); assert.equal(stored(app).layouts[0].width,255,'the slider previews until it is released'); fire(app,range,'change'); await app.flush(); assert.equal(layout(app).width,200); assert.equal(app.sidebar.style.width,'200px'); assert.equal(num.value,'200'); assert.equal(stored(app).layouts[0].width,200);
+  const beforeInvalid=layout(app).width; num.value='not-a-number'; fire(app,num,'change'); await app.flush(); assert.equal(layout(app).width,beforeInvalid); assert.equal(num.value,'200','invalid number reverts to actual width');
+  num.value='50'; fire(app,num,'change'); await app.flush(); assert.equal(layout(app).width,120,'lower bound'); assert.equal(app.sidebar.style.width,'120px'); assert.equal(range.value,'120');
+  num.value='9999'; fire(app,num,'change'); await app.flush(); assert.equal(layout(app).width,max,'leaves 360px for the main area'); assert.equal(app.sidebar.style.width,max+'px'); assert.equal(range.value,String(max));
+  await app.click(reset); await app.flush(); assert.equal(layout(app).width,null); assert.equal(stored(app).layouts[0].width,null); assert.equal(app.sidebar.style.width,'280px'); assert.equal(app.sidebar.style.getPropertyPriority('width'),''); assert.equal(ctrl.effectiveWidth,280); num=app.$('[data-dx-config] input[type=number]'); range=app.$('[data-dx-config] input[type=range]'); reset=button(app,app.$('[data-dx-config]'),'恢复默认宽度'); assert.equal(num.value,'280'); assert.equal(range.value,'280'); assert.equal(reset.disabled,true);
+  // Native pointer drag on the right-edge handle changes the width live.
+  const oldRect=app.sidebar.getBoundingClientRect; app.sidebar.getBoundingClientRect=()=>({width:280,height:600,top:0,left:0,right:280,bottom:600});
+  try { const handle=app.$('.dx-resize-handle'); assert.ok(handle); assert.equal(handle.getAttribute('role'),'separator'); assert.equal(stored(app).layouts[0].width,null,'nothing saved yet');
+    const down=new w.MouseEvent('pointerdown',{bubbles:true,cancelable:true,button:0,clientX:280}); handle.dispatchEvent(down); assert.equal(down.defaultPrevented,true); assert.equal(ctrl.widthDragging,true); assert.ok(handle.classList.contains('dx-resizing'));
+    w.dispatchEvent(new w.MouseEvent('pointermove',{bubbles:true,clientX:330})); await app.flush(); assert.equal(ctrl.effectiveWidth,330); assert.equal(app.sidebar.style.width,'330px'); assert.equal(layout(app).width,330); assert.equal(stored(app).layouts[0].width,null,'the live preview never touches storage');
+    w.dispatchEvent(new w.MouseEvent('pointermove',{bubbles:true,clientX:10})); await app.flush(); assert.equal(layout(app).width,120,'drag clamps at lower bound');
+    w.dispatchEvent(new w.MouseEvent('pointermove',{bubbles:true,clientX:5000})); await app.flush(); assert.equal(layout(app).width,max,'drag clamps at window bound');
+    w.dispatchEvent(new w.MouseEvent('pointermove',{bubbles:true,clientX:330})); w.dispatchEvent(new w.MouseEvent('pointerup',{bubbles:true,clientX:330})); await app.flush(); assert.equal(ctrl.widthDragging,false); assert.equal(w.document.body.style.cursor,''); assert.equal(layout(app).width,330); assert.equal(app.sidebar.style.width,'330px'); assert.equal(stored(app).layouts[0].width,330,'the width is saved once, on release');
+    w.dispatchEvent(new w.MouseEvent('pointermove',{bubbles:true,clientX:500})); await app.flush(); assert.equal(layout(app).width,330,'listeners removed after pointerup');} finally { app.sidebar.getBoundingClientRect=oldRect; }
+  await fns.resetWidthToHost(ctrl); await app.flush(); assert.equal(layout(app).width,null); assert.equal(app.sidebar.style.width,'280px');
+  num=app.$('[data-dx-config] input[type=number]'); range=app.$('[data-dx-config] input[type=range]'); reset=button(app,app.$('[data-dx-config]'),'恢复默认宽度'); assert.equal(num.isConnected,true,'config controls refreshed after reset'); assert.equal(range.value,'280'); assert.equal(num.value,'280'); assert.equal(reset.disabled,true);
+}); console.log('PASS width: number/range sync, 120..window-360 bounds, native drag, reset');
+
+let draftSnap=null; await withApp({},async app=>{ const {ctrl,fns}=app; await app.mountSection(); fns.setCustomWidth(ctrl,330); await app.flush();
+  await openEdit(app); fns.setCustomWidth(ctrl,340); await app.flush(); assert.equal(ctrl.sessions.sidebar.dirty,true); assert.equal(app.ctrl.sessions.sidebar.draft.layouts[0].width,340); assert.equal(layout(app).width,330,'state width untouched in draft'); assert.equal(stored(app).layouts[0].width,330); assert.equal(app.sidebar.style.width,'340px','draft preview live'); assert.equal(app.$('[data-dx-config] input[type=number]').value,'340');
+  await toolbar(app,'取消'); await app.flush(); assert.ok(app.$('.dx-mask'),'dirty width cancel asks first'); assert.equal(ctrl.sessions.sidebar.on,true); await app.click(app.dlgButton('不保存')); await app.flush(); assert.equal(layout(app).width,330); assert.equal(app.sidebar.style.width,'330px'); assert.equal(app.$('[data-dx-config] input[type=number]').value,'330');
+  await openEdit(app); fns.setCustomWidth(ctrl,360); await app.flush(); assert.equal(app.sidebar.style.width,'360px'); await toolbar(app,'完成'); assert.equal(layout(app).width,360); assert.equal(stored(app).layouts[0].width,360); assert.equal(app.sidebar.style.width,'360px');
+  // Configure mode through the actual radio. Global starts at Host width because no global width has been set.
+  await app.click(app.$('[data-dx-config] input[type=radio][value=global]')); assert.equal(ctrl.state.widthMode,'global'); assert.equal(stored(app).widthMode,'global'); assert.equal(ctrl.state.globalWidth,null); assert.equal(layout(app).width,360,'layout width is remembered, not erased'); assert.equal(app.sidebar.style.width,'280px');
+  fns.setCustomWidth(ctrl,230); await app.flush(); assert.equal(ctrl.state.globalWidth,230); assert.equal(layout(app).width,360); assert.equal(app.sidebar.style.width,'230px'); assert.equal(stored(app).globalWidth,230); assert.equal(stored(app).layouts[0].width,360);
+  await app.click(app.$('[data-dx-config] input[type=radio][value=layout]')); assert.equal(ctrl.state.widthMode,'layout'); assert.equal(app.sidebar.style.width,'360px','layout width returns when following layouts again'); assert.equal(ctrl.state.globalWidth,230,'global value retained for later');
+  await app.click(app.$('[data-dx-config] input[type=radio][value=global]')); assert.equal(app.sidebar.style.width,'230px'); draftSnap=stored(app);
+}); console.log('PASS width: draft preview/cancel/save and per-layout vs global modes');
+await withApp({storage:draftSnap},async app=>{ const {ctrl,fns}=app; assert.equal(ctrl.state.widthMode,'global'); assert.equal(ctrl.state.globalWidth,230); assert.equal(app.sidebar.style.width,'230px');
+  fns.resetWidthToHost(ctrl); await app.flush(); assert.equal(ctrl.state.globalWidth,null); assert.equal(layout(app).width,360,'resetting global width leaves layout width alone'); assert.equal(app.sidebar.style.width,'280px'); assert.equal(stored(app).globalWidth,null); assert.equal(stored(app).layouts[0].width,360);
+  fns.setCustomWidth(ctrl,240); await app.flush(); assert.equal(app.sidebar.style.width,'240px'); const savedGlobal=stored(app);
+  await app.dispose(); const app2=await makeApp({storage:savedGlobal}); try{ assert.equal(app2.sidebar.style.width,'240px'); assert.equal(app2.ctrl.state.widthMode,'global'); clean(app2); } finally{await app2.dispose();}
+}); console.log('PASS width: global mode survives reload; global reset spares layout width');

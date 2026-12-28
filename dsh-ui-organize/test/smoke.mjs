@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import {makeApp,root} from './harness.mjs';
+const app=await makeApp(); const {ctrl,doc,w,errors,sidebar,panel}=app;
+console.log('errors',errors);
+console.log('sidebar ok',ctrl.sidebar.ok,'settings ok',ctrl.settings.ok,'warnings',ctrl.warnings);
+console.log('sidebar ids',ctrl.sidebar.entries.map(e=>e.id));
+console.log('settings ids',ctrl.settings.entries.map(e=>e.id));
+console.log('root attrs',sidebar.getAttribute('data-dx-flat'),'trigger',!!app.$('.dx-tidy-btn'),'gear',!!app.$('.dx-gear-trigger'),'handle',!!app.$('.dx-resize-handle'));
+console.log('main ids',ctrl.sidebar.entries.filter(e=>e.zone==='main').map(e=>e.id+': '+w.getComputedStyle(e.node).order));
+console.log('width',ctrl.effectiveWidth,ctrl.hostRawWidth);
+console.log('stored keys',Object.keys(w.localStorage), 'master',ctrl.state.master);
+const slot=await app.mountSection(); console.log('slot def',slot.def,'config mounted',!!app.$('[data-dx-config]'),'errors',errors);
+console.log('nav rows',app.settingsEntry('界面整理').getAttribute('data-dx-id'),'own attr',app.settingsEntry('界面整理').getAttribute('data-dx-own-page'));
+console.log('config title',app.$('.dx-config h2')?.textContent,'cards',app.$$('.dx-card').length,'buttons',app.$$('.dx-config button').slice(0,12).map(b=>b.textContent.trim()).filter(Boolean));
+console.log('raf pending',app.rafs.size,'errors',errors);
+await app.dispose(); console.log('after dispose root flat',sidebar.getAttribute('data-dx-flat'),'trigger',!!app.$('.dx-tidy-btn'),'handle',!!app.$('.dx-resize-handle'),'width',sidebar.style.width,'styleid',!!doc.getElementById('dx-ui-organize-styles'),'bodyclass',doc.body.className,'errors',errors);

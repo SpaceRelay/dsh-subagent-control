@@ -1,0 +1,14 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+import { fileURLToPath } from 'node:url';
+const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
+const src=fs.readdirSync(path.join(root,'src')).filter(x=>/^\d+-/.test(x)).sort().map(x=>fs.readFileSync(path.join(root,'src',x),'utf8')).join('\n');
+const c={console,setTimeout,clearTimeout,require:()=>({})}; vm.createContext(c);
+vm.runInContext(fs.readFileSync(path.join(root,'src/01-base.js'),'utf8')+'\n;globalThis.getD=()=>D;',c);
+const D=c.getD(); const used=new Set([...src.matchAll(/\bt\('([A-Za-z0-9_]+)'/g)].map(m=>m[1]));
+const missing=[...used].filter(k=>!Object.prototype.hasOwnProperty.call(D,k));
+console.log('D keys',Object.keys(D).length,'literal calls',used.size,'MISSING',missing);
+let bad=[]; for(const [k,v] of Object.entries(D)){ if(!Array.isArray(v)||v.length!==2||v.some(x=>typeof x!=='string'||!x.trim()))bad.push([k,v]); } console.log('bad dictionary entries',bad);
+const dynamic=[...src.matchAll(/\bt\(([^'"\s][^)]*)\)/g)].map(m=>m[1]).slice(0,40); console.log('dynamic t args',dynamic);
+const ids=[...src.matchAll(/\b(?:id|aria-labelledby):\s*'([A-Za-z0-9_-]+)'/g)].map(m=>m[1]);

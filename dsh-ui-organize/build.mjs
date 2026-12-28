@@ -1,0 +1,10 @@
+import { readdir, readFile, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+const here = dirname(fileURLToPath(import.meta.url));
+const src = join(here, 'src');
+const parts = (await readdir(src)).filter((f) => /^\d+[a-z]?-.*\.js$/.test(f)).sort();
+const body = (await Promise.all(parts.map((f) => readFile(join(src, f), 'utf8')))).join('\n\n');
+const header = ['/* dsh-ui-organize · built from src/ by build.mjs. No external dependencies besides the React supplied by DeepSeek Harness. */','window.__ModuleLoader__.load({','  id: \'dsh-ui-organize\',','  factory(require) {'] .join('\n');
+const footer = ['  },','});',''].join('\n');
+await writeFile(join(here, 'client.js'), header + '\n' + body + '\n' + footer, 'utf8');
