@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.1 — 2026-12-28
+
+Patch release published through the repository's GitHub Actions trusted-publishing workflow. There are no runtime or interface changes; the client bundle is unchanged from 1.0.0.
+
 ## 1.0.0 — 2026-12-28
 
 First public release, published as an independent package in this repository.
