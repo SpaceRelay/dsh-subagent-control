@@ -101,12 +101,13 @@ tarball still contains runtime files only because `files` is an allowlist and
 | Package | First publish | Workflow takes over from |
 | --- | --- | --- |
 | `dsh-subagent-route` | 1.0.0, published by hand on 2026-11-24 | every release from 1.0.1 on, tagged `subagent-route-v<version>` |
-| `dsh-ui-organize` | 1.0.0, published by hand on 2026-12-28 | every release from 1.0.1 on, tagged `dsh-ui-organize-v<version>`, once its workflow is bound |
+| `dsh-ui-organize` | 1.0.0, published by hand on 2026-12-28 | from 1.0.1 on, tagged `dsh-ui-organize-v<version>` and published from GitHub Actions with npm provenance (first automated release: 1.0.1 on 2026-12-28) |
 
-The interactive publish left a `0.0.0-stage` stub version in the registry: the
+The interactive publish left a `0.0.0-stage` stub version in the registry (for both `dsh-subagent-route` and `dsh-ui-organize`): the
 CLI reserves the name that way before the real upload lands. It carries no code
 and `latest` points at the real release; `npm unpublish dsh-subagent-route@0.0.0-stage`
-removes it if you want the version list to start at 1.0.0.
+or `npm unpublish dsh-ui-organize@0.0.0-stage` removes the respective stub if you
+want that version list to start at 1.0.0.
 
 ## After publishing
 
