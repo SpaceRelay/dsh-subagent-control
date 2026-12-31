@@ -4,6 +4,31 @@ function hasClassSuffix(node, suffix){
   for (let i = 0; i < node.classList.length; i++) if (node.classList[i] === target || node.classList[i].endsWith(target)) return true;
   return false;
 }
+/* CSS Modules append a build-local hash prefix to each local class name. Discover that prefix from the live host instead of pinning a release hash. */
+function classPrefixFor(node, suffix){
+  if (!node || !node.classList) return '';
+  const end = '_' + suffix;
+  for (let i = 0; i < node.classList.length; i++) { const token = node.classList[i]; if (token.length > end.length && token.endsWith(end)) return token.slice(0, -end.length); }
+  return '';
+}
+/* The 0.4 frame is a three-track grid. Leave its native inline template untouched and override only the expanded sidebar track in our own stylesheet. */
+function splitHostColumns(raw){
+  const text = String(raw || '').trim(); let depth = 0, i = 0;
+  for (; i < text.length; i++) { const ch = text[i]; if (ch === '(') depth += 1; else if (ch === ')') depth -= 1; else if (/\s/.test(ch) && depth === 0) break; }
+  const first = text.slice(0, i).trim(), rest = text.slice(i).trim();
+  if (!/^\d+(?:\.\d+)?px$/.test(first)) return null;
+  /* The host renders the right column as a minmax floor/ceiling pair. Its ceiling is also the width passed to the right-side panel, so the panel does not shrink with a squeezed track. */
+  const tracks = rest.match(/^minmax\(\s*(\d+(?:\.\d+)?)px\s*,\s*1fr\s*\)\s+minmax\(\s*(\d+(?:\.\d+)?)px\s*,\s*(\d+(?:\.\d+)?)px\s*\)$/);
+  if (!tracks) return null;
+  return { first: first, rest: rest, centerMin: Number(tracks[1]), rightMax: Number(tracks[3]) };
+}
+/* The closest ancestor that actually owns a three-track inline template is the 0.4 frame. A drawer is an overlay, not a grid column. */
+function findHostGridFrame(root){
+  if (!root || root.getAttribute('role') === 'dialog') return null;
+  let el = root.parentElement, steps = 0;
+  while (el && el !== document.body && steps < 4) { if (el.style && splitHostColumns(el.style.getPropertyValue('grid-template-columns'))) return el; el = el.parentElement; steps += 1; }
+  return null;
+}
 function makeEl(tag, cls, text){ const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
 function iconEl(path, cls){ const span = document.createElement('span'); span.style.display = 'inline-flex'; span.innerHTML = svg(path, cls || 'dx-svg'); return span.firstChild; }
 function setDrawerIcon(container, d){
@@ -17,7 +42,22 @@ function injectStyles(){
   const full = CSS_TEXT + '\n' + (typeof EX_CSS_TEXT === 'string' ? EX_CSS_TEXT : '') + (typeof GUIDE_CSS_TEXT === 'string' ? '\n' + GUIDE_CSS_TEXT : '') + (typeof CARD_CSS_TEXT === 'string' ? '\n' + CARD_CSS_TEXT : '') + (typeof FUNC_CSS_TEXT === 'string' ? '\n' + FUNC_CSS_TEXT : '');
   if (style.textContent !== full) style.textContent = full;
 }
-function maxSidebarWidth(){ return Math.max(120, (window.innerWidth || 1280) - 360); }
+/* Keep the native right-side panel's full resolved width and the centre's protected minimum. A squeezed right grid track would otherwise desync the absolutely positioned panel, whose own width comes from the host's unmodified column calculation. */
+function hostSidebarLimit(s){
+  const frame = s && s.hostFrame;
+  if (!frame || !frame.isConnected || s.drawer || frame.hasAttribute('data-sidebar-drawer')) return null;
+  const raw = frame.style.getPropertyValue('grid-template-columns') || frame.style.gridTemplateColumns;
+  const cols = splitHostColumns(raw);
+  if (!cols || !(cols.rightMax > 0)) return null;
+  const rect = typeof frame.getBoundingClientRect === 'function' ? frame.getBoundingClientRect() : null;
+  const width = (rect && rect.width > 0) ? rect.width : (frame.clientWidth > 0 ? frame.clientWidth : (window.innerWidth || 1280));
+  return Math.floor(width - cols.centerMin - cols.rightMax);
+}
+function maxSidebarWidth(ctrl){
+  const globalMax = Math.max(120, (window.innerWidth || 1280) - 360);
+  const hostMax = hostSidebarLimit(ctrl && ctrl.sidebar);
+  return hostMax === null ? globalMax : Math.max(120, Math.min(globalMax, hostMax));
+}
 function clearDropClasses(node){ if (!node || !node.classList) return; node.classList.remove('dx-dragging', 'dx-drop-before', 'dx-drop-after', 'dx-drop-into', 'dx-drop-left', 'dx-drop-right', 'dx-drop-end'); node.removeAttribute('data-dx-drop-label'); }
 
 /* One modal at a time. All keyboard handling is capture-phase so Escape closes this dialog before the Host settings dialog. */

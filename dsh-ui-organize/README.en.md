@@ -26,7 +26,7 @@ Tidying changes the order inside each area without moving the framework of DeepS
 
 ## Installation
 
-Requires **DeepSeek Harness 0.3.x**, developed against 0.3.0-rc.5. Other versions have not been tried.
+Requires **DeepSeek Harness 0.3.0-rc.5 or newer**. The manifest declares only the lower bound `>=0.3.0-rc.5` for `engines.dsh`, with no upper bound. Version 1.1.0 keeps support for the 0.3 interface and also adapts to the sidebar and Settings structure in 0.4.0-rc.2 and 0.4.1-alpha.1.
 
 1. Open DeepSeek Harness Settings and go to the plugin marketplace.
 2. Search for `dsh-ui-organize` and install it. You can also use the plugin manager to install by its npm package name.
@@ -132,7 +132,7 @@ To stop using it for a while, disable UI Organize in the plugin list. The sideba
 
 **I hid UI Organize’s own controls. How do I get back?** Open **UI Organize → General → Hidden entries** and press **Put back** on it. If you hid the settings page entry too, turn **This settings page** back on below the main switch. If you turned all four gates off and it went to sleep, refresh or re-enable the plugin as described under General; only the settings page gate reopens, so you can find your way back.
 
-**Will it work on other versions?** It has been developed and tested against the sidebar and Settings structure of DeepSeek Harness 0.3.0-rc.5, and the manifest declares the 0.3 series. If a later DeepSeek Harness changes that structure, unfamiliar areas are skipped with a notice instead of being forced into a new shape.
+**Will it work on other versions?** The manifest requires 0.3.0-rc.5 or newer and sets no upper bound. Version 1.1.0 keeps support for the 0.3 interface and adapts to 0.4.0-rc.2 and 0.4.1-alpha.1: the plugin was actually loaded and active in the runtime of both versions. Offline regression covers the new sidebar, Settings list and width controls, and the width layout was also checked in isolated pages in real Chromium. It has not yet been accepted page by page, theme by theme and zoom level by zoom level in the real desktop window of those versions. If a future version changes the interface again, unfamiliar areas are left untouched with a notice instead of being forced into a new shape.
 
 **Where do I report something that looks wrong?** Open an issue on [GitHub](https://github.com/SpaceRelay/dsh-subagent-control/issues). Include the DeepSeek Harness version, interface language, light or dark theme, and display scaling. A screenshot with the problem marked is helpful.
 
@@ -154,7 +154,7 @@ npm run build
 npm test
 ```
 
-The first release passes all 30 offline test groups. They cover everyday right-click actions, draft save and cancel, undo and redo, group and member appearance, dragging the width, layouts and backups, migration of old records and backups, the four gates and re-enabling, and returning the page to its original state without leftovers. The tests run against a simulated page and cannot replace looking at every theme and zoom level in the real window. Please judge visual details on your own machine.
+The current offline suite passes all 31 groups: the original 30 cover everyday right-click actions, draft save and cancel, undo and redo, group and member appearance, dragging the width, layouts and backups, migration of old records and backups, the four gates and re-enabling, and returning the page to its original state without leftovers. The added group contains seven regression checks for a 0.4 host: discovering the new sidebar and Settings interface from the live DOM, fitting the wide grid and protecting the right panel, host re-renders and replacement of the sidebar node, collapsing and drawer mode, and cleanup when the plugin is switched off or disposed. The rule that reserves the right panel its full width while limiting the sidebar, then restores the saved width when the panel closes, was also checked in isolated geometry pages in real Chromium. The tests still use simulated pages and cannot replace looking at every theme and zoom level in the real window. Please judge visual details on your own machine.
 
 ## License
 

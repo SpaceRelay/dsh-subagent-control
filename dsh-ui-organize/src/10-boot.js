@@ -5,6 +5,7 @@ function disposeController(ctrl){
   /* Cordis teardown means the host is stopping the plugin. The saved switches stay exactly as the user left them, so enabling the plugin again brings back the same handles. Only a manual all-four-gates-off (recorded by toggleGateAction as needsReenable) stays dormant on the next load. An ordinary page refresh does not run this cleanup either. */
   if (ctrl.raf) { try { window.cancelAnimationFrame(ctrl.raf); } catch (_) {} ctrl.raf = 0; }
   if (ctrl.observer) { try { ctrl.observer.disconnect(); } catch (_) {} }
+  if (ctrl.gridObserver) { try { ctrl.gridObserver.disconnect(); } catch (_) {} }
   if (ctrl.toastTimer) { clearTimeout(ctrl.toastTimer); ctrl.toastTimer = null; }
   for (const e of (ctrl.toasts || [])) { try { if (e.timer) clearTimeout(e.timer); } catch (_) {} } ctrl.toasts = []; ctrl.toastLast = null;
   for (const pair of (ctrl.listeners || [])) { try { pair[0].removeEventListener(pair[1], pair[2], pair[3]); } catch (_) {} }
@@ -21,8 +22,10 @@ function disposeController(ctrl){
   ctrl.toastStack = null;
   try { removeResizeHandle(ctrl); } catch (_) {}
   try { clearNativeProps(ctrl, true); } catch (_) {}
+  try { clearHostGrid(ctrl); } catch (_) {}
   try { restoreNativeWidth(ctrl); } catch (_) {}
   for (const node of Array.from(document.querySelectorAll('[data-dx-own-page]'))) { try { node.removeAttribute('data-dx-own-page'); } catch (_) {} }
+  for (const node of Array.from(document.querySelectorAll('.dx-host-collapsed'))) { try { node.classList.remove('dx-host-collapsed'); } catch (_) {} }
   document.body.classList.remove('dx-editing'); try { syncEditingClass(ctrl, true); } catch (_) {}
   document.body.classList.remove('dx-resizing');
   document.body.style.cursor = '';

@@ -41,6 +41,36 @@ export const settingsFixture=`<div class="AnXs9G_overlay"><div class="AnXs9G_mas
   <div class="AnXs9G_header"><div class="AnXs9G_actions"></div><button class="AnXs9G_close" aria-label="关闭">x</button></div>
   <div class="AnXs9G_options"></div>
 </div></div>`;
+/* DSH 0.4.x structures, transcribed from the client components. Neither release's CSS-module
+   prefix is hard-coded by the plugin; these fixtures deliberately use new prefixes. */
+export const targetSidebarFixture=`<div class="frame qQ_frame" style="grid-template-columns: 280px minmax(0px, 1fr) minmax(0px, 0px);">
+  <div class="sidebarCol"><div class="hHd-Xa_root hHd-Xa_wide" style="width: 280px">
+    <div class="hHd-Xa_logoRow"><button class="hHd-Xa_brand hHd-Xa_wide" aria-label="新会话"><span class="hHd-Xa_brandIdentity"><span class="hHd-Xa_brandMark"><span class="hHd-Xa_copyVersion"><svg></svg></span></span><span class="hHd-Xa_brandName">DeepSeek Harness</span></span></button><button type="button" data-sidebar-toggle class="hHd-Xa_iconButton hHd-Xa_toggle" aria-label="收起侧栏"><svg></svg></button></div>
+    <div class="hHd-Xa_newSessionRow"><div data-slot="sidebar.session.action"><button type="button" class="hHd-Xa_newSession" aria-label="新会话"><span class="hHd-Xa_newSessionLabelMask"><span class="hHd-Xa_newSessionContent">新会话</span></span></button></div></div>
+    <div class="hHd-Xa_scrollRegion"><div class="hHd-Xa_scrollArea" data-sidebar-scrollport><nav class="hHd-Xa_panelList" aria-label="面板">
+      <div class="hHd-Xa_panelEntry hHd-Xa_panelEntryWide hHd-Xa_panelEntryActive"><button type="button" class="hHd-Xa_panelRow" aria-label="对话"><span class="hHd-Xa_panelGlyph"><svg viewBox="0 0 16 16"><path d="M2 2h12v12H2z"></path></svg></span><span class="hHd-Xa_panelTitle hHd-Xa_wide">对话</span></button></div>
+      <div class="hHd-Xa_panelEntry hHd-Xa_panelEntryWide"><button type="button" class="hHd-Xa_panelRow" aria-label="插件"><span class="hHd-Xa_panelGlyph"><svg viewBox="0 0 16 16"><path d="M3 3h10v10H3z"></path></svg></span><span class="hHd-Xa_panelTitle hHd-Xa_wide">插件</span></button></div>
+      <div class="hHd-Xa_panelEntry hHd-Xa_panelEntryWide"><button type="button" class="hHd-Xa_panelRow" aria-label="自动化任务"><span class="hHd-Xa_panelGlyph"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5"></circle></svg></span><span class="hHd-Xa_panelTitle hHd-Xa_wide">自动化任务</span></button></div>
+      <div class="hHd-Xa_panelEntry hHd-Xa_panelEntryWide"><button type="button" class="hHd-Xa_panelRow" aria-label="技能"><span class="hHd-Xa_panelGlyph"><svg viewBox="0 0 16 16"><path d="M8 1l2 6H4z"></path></svg></span><span class="hHd-Xa_panelTitle hHd-Xa_wide">技能</span></button></div>
+      <div class="hHd-Xa_moreAnchor"><button type="button" class="hHd-Xa_panelRow" aria-label="更多" aria-haspopup="menu"><span class="hHd-Xa_panelGlyph"><svg viewBox="0 0 16 16"><path d="M2 8h12"></path></svg></span><span class="hHd-Xa_panelTitle hHd-Xa_wide">更多</span></button></div>
+    </nav><div class="hHd-Xa_regionArea"><button aria-label="工作区">工作区</button></div></div><span class="hHd-Xa_scrollFade" aria-hidden="true"></span></div>
+    <div class="hHd-Xa_footArea"><div class="hHd-Xa_footerActions"><button aria-label="帮助">帮助</button></div><div class="hHd-Xa_settingsArea"><button aria-label="设置">设置</button></div></div>
+  </div></div>
+  <div class="centerCol"><div class="mainPanel">main</div></div>
+  <div class="rightbarCol"><div class="rightbarBody" style="width:0px">right</div></div>
+  <div class="qQ_handle" data-side="sidebar" style="left:280px"></div>
+</div>`;
+export const targetSettingsFixture=`<div class="VOzbGW_overlay" role="presentation"><div class="VOzbGW_mask" aria-hidden="true"></div><div tabindex="-1" data-shortcut-modal="settings" class="VOzbGW_panel" role="dialog" aria-modal="true">
+  <div class="VOzbGW_navTitle">设置</div>
+  <nav class="VOzbGW_nav"><div class="VOzbGW_navList">
+    <button type="button" class="VOzbGW_navCell VOzbGW_active" aria-current="true"><span class="VOzbGW_navIcon"></span><span class="VOzbGW_navLabel">账号与余额</span></button>
+    <button type="button" class="VOzbGW_navCell"><span class="VOzbGW_navIcon"></span><span class="VOzbGW_navLabel">通用设置</span></button>
+    <button type="button" class="VOzbGW_navCell"><span class="VOzbGW_navIcon"></span><span class="VOzbGW_navLabel">模型</span></button>
+    <button type="button" class="VOzbGW_navCell"><span class="VOzbGW_navIcon"></span><span class="VOzbGW_navLabel">界面整理</span></button>
+  </div></nav>
+  <div class="VOzbGW_header"><div class="VOzbGW_actions"></div><button type="button" class="VOzbGW_close" aria-label="关闭">x</button></div>
+  <div class="VOzbGW_options"></div>
+</div></div>`;
 export async function makeApp(opts={}){
   const dom=new JSDOM('<!doctype html><html lang="zh-CN"><head></head><body><div id="app"></div><div id="settings-root"></div></body></html>',{url:'http://localhost/',pretendToBeVisual:false,runScripts:'outside-only'});
   const w=dom.window; const errors=[]; globalThis.window=w; globalThis.document=w.document; const ReactDOM=req('react-dom/client');
@@ -64,19 +94,19 @@ export async function makeApp(opts={}){
   const testFns=['setEntryHidden','setDrawerExpanded','dissolveDrawerAction','openDrawerDialog','putEntryInDrawerAction','takeOutDrawerAction','togglePinAction','openEntryMenu','openDrawerMenu','startEdit','discardDraft','saveDraft','guardLeave','showToast','setCustomWidth','resetWidthToHost','toggleMasterAction','toggleGateAction','toggleAskAction','setDrawersStartClosedAction','setFutureAction','setWidthModeAction','switchLayoutNow','switchLayoutAction','newBlankLayoutAction','saveAsLayoutAction','renameLayoutAction','deleteLayoutAction','setModeAction','resetCurrentAction','factoryResetAction','makeExportPackage','exportAction','importText','importFileChosen','renderAll','collectNative','duplicateLayoutAction','undoStep','redoStep','canUndo','canRedo','historyClear','historyOf','performDrop','arrangementOf','activeLayout','newArrangement','putEntryInDrawer','entryZone','zoneContainer','flexItemFor','dialogGuide','markGuideSeen','replayGuideAction','toggleEditFrom'];
   const transformed=bundle.replace('ctrl = createController(ctx.locale);','ctrl = globalThis.__dxCtl = createController(ctx.locale);').replace('\nreturn {\n  name: PLUGIN_ID,','\nglobalThis.__dx = {'+testFns.map(n=>n+': typeof '+n+" !== 'undefined' ? "+n+' : undefined').join(',')+'};\nreturn {\n  name: PLUGIN_ID,');
   w.eval(transformed);
-  w.document.getElementById('app').innerHTML=nativeFixture;
-  if(opts.settingsOpen!==false)w.document.getElementById('settings-root').innerHTML=settingsFixture;
+  w.document.getElementById('app').innerHTML=opts.targetHost?targetSidebarFixture:nativeFixture;
+  if(opts.settingsOpen!==false)w.document.getElementById('settings-root').innerHTML=opts.targetHost?targetSettingsFixture:settingsFixture;
   const desc=w.__ModuleLoader__.def.factory(w.require);
   desc.apply(ctx); await flush();
   const doc=w.document; const ctrl=w.__dxCtl;
   const $=(sel,base=doc)=>base.querySelector(sel); const $$=(sel,base=doc)=>Array.from(base.querySelectorAll(sel));
-  const sidebar=$('.wtg9ga_root'); const panel=()=>$('[data-shortcut-modal="settings"]');
-  function sidebarEntry(label){return $$('.wtg9ga_panelEntry',sidebar).find(n=>n.querySelector('.wtg9ga_panelRow').getAttribute('aria-label')===label);}
-  function settingsEntry(label){return $$('.AnXs9G_navCell',panel()).find(n=>n.querySelector('.AnXs9G_navLabel').textContent===label);}
+  const sidebar=opts.targetHost?$$('[class]',doc).find(n=>n.classList.contains('hHd-Xa_root')):$('.wtg9ga_root'); const panel=()=>$('[data-shortcut-modal="settings"]');
+  function sidebarEntry(label){return $$('.hHd-Xa_panelEntry,.wtg9ga_panelEntry',sidebar).find(n=>n.querySelector('.hHd-Xa_panelRow,.wtg9ga_panelRow').getAttribute('aria-label')===label);}
+  function settingsEntry(label){return $$('.VOzbGW_navCell,.AnXs9G_navCell',panel()).find(n=>n.querySelector('.VOzbGW_navLabel,.AnXs9G_navLabel').textContent===label);}
   function visible(n){return !!n && w.getComputedStyle(n).display!=='none' && !n.hidden;}
   function shown(list){return list.filter(visible).map(n=>n.getAttribute('data-dx-id')||n.getAttribute('data-dx-drawer')||n.querySelector('.dx-drawer-name')?.textContent||n.textContent);}
   let reactRoot=null, mountEl=null;
-  async function mountSection(){const slot=slots.find(x=>x.def.name==='settings.section'); if(!slot)throw Error('no settings.section'); mountEl=w.__dxMount=doc.createElement('div'); $('.AnXs9G_options',panel()).appendChild(mountEl); reactRoot=ReactDOM.createRoot(mountEl); reactRoot.render(React.createElement(slot.component,{id:'ui-organize'})); await tick(); await tick(); await flush(); return slot;}
+  async function mountSection(){const slot=slots.find(x=>x.def.name==='settings.section'); if(!slot)throw Error('no settings.section'); mountEl=w.__dxMount=doc.createElement('div'); $('.VOzbGW_options,.AnXs9G_options',panel()).appendChild(mountEl); reactRoot=ReactDOM.createRoot(mountEl); reactRoot.render(React.createElement(slot.component,{id:'ui-organize'})); await tick(); await tick(); await flush(); return slot;}
   async function unmountSection(){if(reactRoot){reactRoot.unmount();reactRoot=null;} if(mountEl)mountEl.remove();await flush();}
   async function click(el){if(!el)throw Error('click target missing'); el.dispatchEvent(new w.MouseEvent('click',{bubbles:true,cancelable:true}));await flush();}
   async function rightClick(el,x=30,y=30){el.dispatchEvent(new w.MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:x,clientY:y}));await flush();}

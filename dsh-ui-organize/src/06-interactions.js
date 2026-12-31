@@ -324,22 +324,120 @@ function toggleEditFrom(ctrl, origin){
 /* Settings page, backup tab: read the guide again without leaving the page. */
 function replayGuideAction(ctrl){ if (!ctrl || ctrl.disposed || ctrl.activeModal) return; dialogGuide(ctrl, { fromEdit: false }).then(function(){ markGuideSeen(ctrl); }).catch(function(e){ dxWarn('guide', e); }); }
 /* Width control. */
-function captureHostWidth(ctrl){ if (ctrl.hostCaptured || !ctrl.sidebar || !ctrl.sidebar.root || !ctrl.sidebar.ok || ctrl.sidebar.collapsed) return; const root = ctrl.sidebar.root; const raw = root.style.getPropertyValue('width'); const rect = root.getBoundingClientRect(); let n = parseFloat(raw); if (!isFinite(n) || n <= 0) n = Math.round(rect.width); if (!isFinite(n) || n <= 0) return; ctrl.hostRawWidth = raw || ''; ctrl.hostDefaultWidth = Math.round(n); ctrl.hostCaptured = true; }
+const HOST_GRID_STYLE_ID = 'dx-ui-organize-host-grid';
+const HOST_FRAME_ATTR = 'data-dx-host-frame';
+const HOST_FRAME_VALUE = 'dx-organize-custom';
+const HOST_WIDTH_ATTR = 'data-dx-host-width';
+function clearHostGrid(ctrl){
+  ctrl.hostGridActive = false; ctrl.hostGridFrame = null;
+  for (const node of Array.from(document.querySelectorAll('[' + HOST_FRAME_ATTR + '="' + HOST_FRAME_VALUE + '"]'))) { try { node.removeAttribute(HOST_FRAME_ATTR); } catch (_) {} }
+  for (const node of Array.from(document.querySelectorAll('[' + HOST_WIDTH_ATTR + ']'))) { try { node.removeAttribute(HOST_WIDTH_ATTR); } catch (_) {} }
+  const existing = document.getElementById(HOST_GRID_STYLE_ID); if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
+  ctrl.gridStyle = null;
+}
+/* The native frame template uses the sidebar track first. Copy its remaining tracks verbatim so the main and right columns retain the host's own responsive minimums. */
+function applyHostSidebarTrack(ctrl, width, s){
+  const frame = s && s.hostFrame;
+  if (!frame || !frame.isConnected || frame.hasAttribute('data-sidebar-drawer')) { clearHostGrid(ctrl); return false; }
+  const cols = splitHostColumns(frame.style.getPropertyValue('grid-template-columns') || frame.style.gridTemplateColumns);
+  if (!cols) { clearHostGrid(ctrl); return false; }
+  let sheet = ctrl.gridStyle;
+  if (!sheet || !sheet.isConnected) { sheet = document.createElement('style'); sheet.id = HOST_GRID_STYLE_ID; (document.head || document.documentElement).appendChild(sheet); ctrl.gridStyle = sheet; }
+  const w = Math.round(width), frameRule = '[' + HOST_FRAME_ATTR + '="' + HOST_FRAME_VALUE + '"]';
+  const rule = frameRule + '{grid-template-columns:' + w + 'px ' + cols.rest + '!important;transition:none!important}'
+    + frameRule + '>[data-side="sidebar"]{display:none!important}'
+    + frameRule + ' [' + HOST_WIDTH_ATTR + ']{width:' + w + 'px!important}';
+  if (sheet.textContent !== rule) sheet.textContent = rule;
+  if (frame.getAttribute(HOST_FRAME_ATTR) !== HOST_FRAME_VALUE) frame.setAttribute(HOST_FRAME_ATTR, HOST_FRAME_VALUE);
+  s.root.setAttribute(HOST_WIDTH_ATTR, 'active');
+  ctrl.hostGridFrame = frame; ctrl.hostGridActive = true;
+  return true;
+}
+/* Watch only native frame attributes. Our grid lives in a stylesheet, so writing it cannot feed this observer. */
+function watchHostGrid(ctrl, s){
+  const frame = s && s.root ? s.hostFrame : null, root = s && s.root ? s.root : null, legacy = s && s.prefix === 'wtg9ga';
+  if (ctrl.hostGridObserved === frame && ctrl.hostGridRootObserved === root) return;
+  if (ctrl.gridObserver) { try { ctrl.gridObserver.disconnect(); } catch (_) {} }
+  ctrl.hostGridObserved = frame || null; ctrl.hostGridRootObserved = root || null;
+  if ((!frame && (!root || legacy)) || typeof MutationObserver === 'undefined') return;
+  if (!ctrl.gridObserver) ctrl.gridObserver = new MutationObserver(function(){ if (!ctrl.disposed) scheduleRender(ctrl); });
+  try {
+    /* A native rightbar/window change rewrites the frame tracks; React may also replace the docked root or rewrite its inline width and collapsed class. Only observe the attributes this plugin does not author, and ignore our own pending render to avoid feedback. */
+    if (frame) ctrl.gridObserver.observe(frame, { attributes: true, attributeFilter: ['style', 'data-sidebar-drawer'] });
+    if (root && !legacy && root !== frame) ctrl.gridObserver.observe(root, { attributes: true, attributeFilter: ['style', 'class', 'role'] });
+  } catch (_) {}
+}
+/* On a narrow window the host presents the sidebar as an overlay. Release our inline override so its own column width governs the drawer; the saved preference stays ready for the docked sidebar. */
+function releaseDrawerWidth(ctrl, root){
+  if (!root) return;
+  if (ctrl.positionChanged) { root.style.removeProperty('position'); ctrl.positionChanged = false; }
+  if (root.style.getPropertyPriority('width') === 'important') {
+    const raw = root.parentElement && root.parentElement.style.getPropertyValue('width');
+    if (raw) root.style.setProperty('width', raw, ''); else root.style.removeProperty('width');
+  }
+  if (!root.getAttribute('style')) root.removeAttribute('style');
+  ctrl.effectiveWidth = ctrl.hostDefaultWidth || null;
+}
+function captureHostWidth(ctrl){
+  if (ctrl.hostCaptured || !ctrl.sidebar || !ctrl.sidebar.root || !ctrl.sidebar.ok || ctrl.sidebar.collapsed) return;
+  const root = ctrl.sidebar.root; const raw = root.style.getPropertyValue('width'); const rect = root.getBoundingClientRect();
+  let n = parseFloat(raw); if (!isFinite(n) || n <= 0) n = Math.round(rect.width); if (!isFinite(n) || n <= 0) return;
+  ctrl.hostRawWidth = raw || ''; ctrl.hostDefaultWidth = Math.round(n); ctrl.hostCaptured = true;
+}
 function effectiveWidthSetting(ctrl){ const ws = working(ctrl, 'sidebar'); if (ws.widthMode === 'global') return typeof ws.globalWidth === 'number' ? ws.globalWidth : null; const l = activeLayout(ws, 'sidebar'); return l && typeof l.width === 'number' ? l.width : null; }
-function restoreNativeWidth(ctrl){ const s = ctrl.sidebar; if (!s || !s.root) return; const root = s.root; root.style.removeProperty('width'); if (ctrl.hostRawWidth) root.style.setProperty('width', ctrl.hostRawWidth, ''); if (ctrl.positionChanged) { root.style.removeProperty('position'); ctrl.positionChanged = false; } if (!root.getAttribute('style')) root.removeAttribute('style'); ctrl.effectiveWidth = ctrl.hostDefaultWidth || null; }
-function ensureResizeHandle(ctrl){ const s = ctrl.sidebar, root = s.root; if (!ctrl.resizeHandle || ctrl.handleRoot !== root) { if (ctrl.resizeHandle && ctrl.resizeHandle.parentNode) ctrl.resizeHandle.parentNode.removeChild(ctrl.resizeHandle); const h = makeEl('div', 'dx-resize-handle'); h.title = t('dragTitle'); h.setAttribute('role', 'separator'); h.setAttribute('aria-orientation', 'vertical'); h.setAttribute('aria-label', t('dragTitle')); h.addEventListener('pointerdown', function(e){ beginWidthDrag(ctrl, e); }); h.addEventListener('dblclick', function(e){ e.preventDefault(); e.stopPropagation(); resetWidthToHost(ctrl); }); h.addEventListener('contextmenu', function(e){ e.stopPropagation(); }); const bub = makeEl('span', 'dx-resize-bubble'); bub.setAttribute('aria-hidden', 'true'); h.appendChild(bub); ctrl.resizeBubble = bub; ctrl.resizeHandle = h; ctrl.handleRoot = root; } if (ctrl.resizeHandle.parentNode !== root) root.appendChild(ctrl.resizeHandle); ctrl.resizeHandle.classList.toggle('dx-collapsed-handle', !!s.collapsed); try { if (window.getComputedStyle(root).position === 'static') { root.style.setProperty('position', 'relative'); ctrl.positionChanged = true; } } catch (_) {} }
+function restoreNativeWidth(ctrl){
+  clearHostGrid(ctrl);
+  const s = ctrl.sidebar; if (!s || !s.root) return; const root = s.root;
+  if (s.drawer) { releaseDrawerWidth(ctrl, root); return; }
+  root.style.removeProperty('width'); if (ctrl.hostRawWidth) root.style.setProperty('width', ctrl.hostRawWidth, '');
+  if (ctrl.positionChanged) { root.style.removeProperty('position'); ctrl.positionChanged = false; }
+  if (!root.getAttribute('style')) root.removeAttribute('style');
+  ctrl.effectiveWidth = ctrl.hostDefaultWidth || null;
+}
+function ensureResizeHandle(ctrl){
+  const s = ctrl.sidebar, root = s.root;
+  if (!ctrl.resizeHandle || ctrl.handleRoot !== root) {
+    if (ctrl.resizeHandle && ctrl.resizeHandle.parentNode) ctrl.resizeHandle.parentNode.removeChild(ctrl.resizeHandle);
+    const h = makeEl('div', 'dx-resize-handle'); h.title = t('dragTitle'); h.setAttribute('role', 'separator'); h.setAttribute('aria-orientation', 'vertical'); h.setAttribute('aria-label', t('dragTitle')); h.addEventListener('pointerdown', function(e){ beginWidthDrag(ctrl, e); });
+    h.addEventListener('dblclick', function(e){ e.preventDefault(); e.stopPropagation(); resetWidthToHost(ctrl); }); h.addEventListener('contextmenu', function(e){ e.stopPropagation(); });
+    const bub = makeEl('span', 'dx-resize-bubble'); bub.setAttribute('aria-hidden', 'true'); h.appendChild(bub); ctrl.resizeBubble = bub; ctrl.resizeHandle = h; ctrl.handleRoot = root;
+  }
+  if (ctrl.resizeHandle.parentNode !== root) root.appendChild(ctrl.resizeHandle);
+  ctrl.resizeHandle.classList.toggle('dx-collapsed-handle', !!s.collapsed);
+  /* The target sidebar column clips overflow; keep the hit strip and its visible cue inside the root's right edge. */
+  ctrl.resizeHandle.classList.toggle('dx-inside-handle', !!s.hostFrame);
+  try { if (window.getComputedStyle(root).position === 'static') { root.style.setProperty('position', 'relative'); ctrl.positionChanged = true; } } catch (_) {}
+}
 function removeResizeHandle(ctrl){ if (ctrl.resizeHandle && ctrl.resizeHandle.parentNode) ctrl.resizeHandle.parentNode.removeChild(ctrl.resizeHandle); ctrl.resizeHandle = null; ctrl.handleRoot = null; ctrl.resizeBubble = null; }
-function applyWidth(ctrl){ const s = ctrl.sidebar; if (!s || !s.root) return; const root = s.root; if (!ctrl.state.master || !s.ok) { removeResizeHandle(ctrl); restoreNativeWidth(ctrl); return; } ensureResizeHandle(ctrl); if (s.collapsed) { root.style.removeProperty('width'); ctrl.effectiveWidth = ctrl.hostDefaultWidth || null; return; } const value = effectiveWidthSetting(ctrl); if (typeof value === 'number') { const w = clamp(Math.round(value), 120, maxSidebarWidth()); const v = w + 'px'; if (root.style.getPropertyValue('width') !== v || root.style.getPropertyPriority('width') !== 'important') root.style.setProperty('width', v, 'important'); ctrl.effectiveWidth = w; } else { if (ctrl.hostRawWidth) { if (root.style.getPropertyValue('width') !== ctrl.hostRawWidth || root.style.getPropertyPriority('width') !== '') root.style.setProperty('width', ctrl.hostRawWidth, ''); } else { root.style.removeProperty('width'); if (!root.getAttribute('style') && !ctrl.positionChanged) root.removeAttribute('style'); } ctrl.effectiveWidth = ctrl.hostDefaultWidth || null; } }
+function applyWidth(ctrl){
+  const s = ctrl.sidebar; if (!s || !s.root) return; const root = s.root;
+  if (s.drawer) { removeResizeHandle(ctrl); clearHostGrid(ctrl); releaseDrawerWidth(ctrl, root); return; }
+  if (!ctrl.state.master || !s.ok) { removeResizeHandle(ctrl); restoreNativeWidth(ctrl); return; }
+  ensureResizeHandle(ctrl);
+  if (s.collapsed) { clearHostGrid(ctrl); root.style.removeProperty('width'); ctrl.effectiveWidth = ctrl.hostDefaultWidth || null; return; }
+  const value = effectiveWidthSetting(ctrl);
+  if (typeof value === 'number') {
+    const w = clamp(Math.round(value), 120, maxSidebarWidth(ctrl)); const v = w + 'px';
+    applyHostSidebarTrack(ctrl, w, s);
+    if (root.style.getPropertyValue('width') !== v || root.style.getPropertyPriority('width') !== 'important') root.style.setProperty('width', v, 'important');
+    ctrl.effectiveWidth = w;
+  } else {
+    clearHostGrid(ctrl);
+    if (ctrl.hostRawWidth) { if (root.style.getPropertyValue('width') !== ctrl.hostRawWidth || root.style.getPropertyPriority('width') !== '') root.style.setProperty('width', ctrl.hostRawWidth, ''); }
+    else { root.style.removeProperty('width'); if (!root.getAttribute('style') && !ctrl.positionChanged) root.removeAttribute('style'); }
+    ctrl.effectiveWidth = ctrl.hostDefaultWidth || null;
+  }
+}
 function setCustomWidth(ctrl, value, fromDrag, beforeSnap){
   if (!ctrl.state.master) return;
-  const v = clamp(Math.round(Number(value) || 120), 120, maxSidebarWidth());
+  const v = clamp(Math.round(Number(value) || 120), 120, maxSidebarWidth(ctrl));
   const before = beforeSnap || (fromDrag ? null : regionSnapshot(ctrl, 'sidebar'));
   const ws = working(ctrl, 'sidebar');
   if (ws.widthMode === 'global') ws.globalWidth = v; else { const l = activeLayout(ws, 'sidebar'); if (l) l.width = v; }
   if (fromDrag) {
-    /* Live preview: one inline style write per frame. No storage write, no forced layout, no config rebuild; the value is committed when the pointer is released. */
+    /* Live preview: inline preview plus our own track rule, one write per frame. No storage write, no forced layout, no config rebuild; commit on pointerup. */
     ctrl.effectiveWidth = v; const root = ctrl.sidebar && ctrl.sidebar.root;
-    if (root) root.style.setProperty('width', v + 'px', 'important');
+    if (root) { root.style.setProperty('width', v + 'px', 'important'); applyHostSidebarTrack(ctrl, v, ctrl.sidebar); }
     if (isEditing(ctrl, 'sidebar')) markDirty(ctrl, 'sidebar');
     return;
   }
@@ -362,7 +460,7 @@ function beginWidthDrag(ctrl, e){
   if (bubble) { bubble.textContent = String(startW); place(e); }
   let pending = null, raf = 0, done = false;
   const paint = function(){ raf = 0; if (pending == null || done) return; setCustomWidth(ctrl, pending, true); if (bubble) bubble.textContent = String(Math.round(ctrl.effectiveWidth)); };
-  const move = function(ev){ place(ev); pending = clamp(Math.round(startW + ev.clientX - startX), 120, maxSidebarWidth()); if (!raf) { try { raf = window.requestAnimationFrame(paint); } catch (_) { paint(); } } };
+  const move = function(ev){ place(ev); pending = clamp(Math.round(startW + ev.clientX - startX), 120, maxSidebarWidth(ctrl)); if (!raf) { try { raf = window.requestAnimationFrame(paint); } catch (_) { paint(); } } };
   const cleanup = function(commit, reschedule){
     if (done) return; done = true;
     window.removeEventListener('pointermove', move, true); window.removeEventListener('pointerup', up, true); window.removeEventListener('pointercancel', cancel, true);
@@ -392,9 +490,10 @@ function bindInteractions(ctrl){
   add(document, 'keydown', function(e){ if (e.key !== 'Escape' || (!ctrl.drag && !ctrl.press)) return; e.preventDefault(); e.stopImmediatePropagation(); endDrag(ctrl, false); }, true);
   add(document, 'contextmenu', function(e){ if (!ctrl.state.master) return; const el = e.target && e.target.closest ? e.target.closest('[data-dx-bound="entry"]') : null; if (!el) return; const s = ctrl.sidebar; let region = null; if (s && s.root && s.root.contains(el)) region = 'sidebar'; else if (ctrl.settings && ctrl.settings.navList && ctrl.settings.navList.contains(el)) region = 'settings'; if (!region) return; if (!isEditing(ctrl, region) && !ctrl.state.gates.context) return; const id = el.getAttribute('data-dx-id'); if (!id || !ctrl[region].map[id]) return; e.preventDefault(); e.stopPropagation(); openEntryMenu(ctrl, region, id, e.clientX, e.clientY); }, false);
   /* Cancel a dirty edit before the host's mask or close button can dismiss Settings. Both the pointer press and the following click must be blocked; otherwise React's onClick runs while our Save/Discard dialog is open. */
-  const interceptSettingsClose = function(e){ if (!isEditing(ctrl, 'settings') || !ctrl.state.master) return; const s = ctrl.settings; if (!s || !s.open || !s.panel) return; const el = e.target && e.target.closest ? e.target : null; if (!el) return; const overlay = el.closest('[class~="AnXs9G_overlay"]'); const closeBtn = el.closest('button[class~="AnXs9G_close"]'); const outside = !!overlay && !s.panel.contains(el); const onCloseButton = !!closeBtn && s.panel.contains(closeBtn); if (!outside && !onCloseButton) return; e.preventDefault(); e.stopImmediatePropagation(); if (ctrl.activeModal || ctrl.leaveInterceptPending) return; ctrl.leaveInterceptPending = true; guardLeave(ctrl, 'settings').then(function(ok){ ctrl.leaveInterceptPending = false; if (!ok || ctrl.disposed) return; ctrl.requestSettingsClose = true; const now = ctrl.settings || {}; const p = now.panel; const btn = p && p.querySelector('button[class~="AnXs9G_close"]'); if (btn) btn.click(); else if (now.overlay) now.overlay.click(); }); };
+  const hostChrome = function(el, suffix){ const prefix = ctrl.settings && ctrl.settings.prefix; if (!prefix || !el || !el.closest) return null; const token = prefix + '_' + suffix; for (let n = el; n && n.nodeType === 1; n = n.parentElement) if (n.classList && n.classList.contains(token)) return n; return null; };
+  const interceptSettingsClose = function(e){ if (!isEditing(ctrl, 'settings') || !ctrl.state.master) return; const s = ctrl.settings; if (!s || !s.open || !s.panel) return; const el = e.target && e.target.closest ? e.target : null; if (!el) return; const overlay = hostChrome(el, 'overlay'); const closeBtn = hostChrome(el, 'close'); const outside = !!overlay && !s.panel.contains(el); const onCloseButton = !!closeBtn && s.panel.contains(closeBtn); if (!outside && !onCloseButton) return; e.preventDefault(); e.stopImmediatePropagation(); if (ctrl.activeModal || ctrl.leaveInterceptPending) return; ctrl.leaveInterceptPending = true; guardLeave(ctrl, 'settings').then(function(ok){ ctrl.leaveInterceptPending = false; if (!ok || ctrl.disposed) return; ctrl.requestSettingsClose = true; const now = ctrl.settings || {}; const p = now.panel; const btn = p && classNode(p, 'close', ctrl.settings && ctrl.settings.prefix); if (btn) btn.click(); else if (now.overlay) now.overlay.click(); }); };
   add(document, 'pointerdown', interceptSettingsClose, true); add(document, 'click', interceptSettingsClose, true);
-  add(document, 'keydown', function(e){ if (e.key !== 'Escape' || ctrl.activeModal || ctrl.menuEl || !isEditing(ctrl, 'settings') || !ctrl.state.master) return; const s = ctrl.settings; if (!s || !s.open || !s.panel) return; e.preventDefault(); e.stopImmediatePropagation(); guardLeave(ctrl, 'settings').then(function(ok){ if (!ok || ctrl.disposed) return; ctrl.requestSettingsClose = true; const p = ctrl.settings && ctrl.settings.panel; const btn = p && p.querySelector('button[class~="AnXs9G_close"]'); if (btn) btn.click(); else if (s.overlay) s.overlay.click(); }); }, true);
+  add(document, 'keydown', function(e){ if (e.key !== 'Escape' || ctrl.activeModal || ctrl.menuEl || !isEditing(ctrl, 'settings') || !ctrl.state.master) return; const s = ctrl.settings; if (!s || !s.open || !s.panel) return; e.preventDefault(); e.stopImmediatePropagation(); guardLeave(ctrl, 'settings').then(function(ok){ if (!ok || ctrl.disposed) return; ctrl.requestSettingsClose = true; const p = ctrl.settings && ctrl.settings.panel; const btn = p && classNode(p, 'close', ctrl.settings && ctrl.settings.prefix); if (btn) btn.click(); else if (s.overlay) s.overlay.click(); }); }, true);
   /* Ctrl/Cmd+Z undoes the last step, Ctrl+Y or Ctrl+Shift+Z brings it back. Typing inside a field keeps its own text undo, and an empty stack is left to the host. */
   add(document, 'keydown', function(e){ if (e.altKey || !(e.ctrlKey || e.metaKey) || ctrl.disposed || ctrl.activeModal || ctrl.menuEl) return; const k = String(e.key || '').toLowerCase(); const wantUndo = k === 'z' && !e.shiftKey; const wantRedo = k === 'y' || (k === 'z' && e.shiftKey); if (!wantUndo && !wantRedo) return; const el = e.target; if (el && el.closest && el.closest('input, textarea, select, [contenteditable="true"], [contenteditable=""]')) return; if (wantUndo ? !canUndo(ctrl) : !canRedo(ctrl)) return; e.preventDefault(); e.stopPropagation(); if (wantUndo) undoStep(ctrl); else redoStep(ctrl); }, true);
   add(window, 'resize', function(){ scheduleRender(ctrl); });

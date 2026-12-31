@@ -68,7 +68,7 @@ function buildConfigPage(ctrl){
 
   /* Sidebar width: presets, number, slider, reset. */
   const widthCard = cfgCard(tabCommon, t('widthTitle'), t('widthDesc'), null, 'width');
-  const sidebarKnown = !!(ctrl.sidebar && ctrl.sidebar.ok); const collapsed = !!(ctrl.sidebar && ctrl.sidebar.collapsed); const maxW = maxSidebarWidth(); const explicit = effectiveWidthSetting(ctrl); const shownW = explicit !== null ? clamp(Math.round(explicit), 120, maxW) : clamp(ctrl.hostDefaultWidth || 120, 120, maxW);
+  const sidebarKnown = !!(ctrl.sidebar && ctrl.sidebar.ok); const collapsed = !!(ctrl.sidebar && ctrl.sidebar.collapsed); const maxW = maxSidebarWidth(ctrl); const explicit = effectiveWidthSetting(ctrl); const shownW = explicit !== null ? clamp(Math.round(explicit), 120, maxW) : clamp(ctrl.hostDefaultWidth || 120, 120, maxW);
   if (sidebarKnown) {
     const presets = makeEl('div', 'dx-width-presets');
     for (const n of [240, 280, 320, 360]) { const pb = cfgButton(String(n), 'sm', function(){ setCustomWidth(ctrl, clamp(n, 120, maxW)); refreshWidthUI(ctrl); }, t('widthPreset', { n: n })); pb.setAttribute('aria-label', t('widthPreset', { n: n })); pb.disabled = collapsed; presets.appendChild(pb); }

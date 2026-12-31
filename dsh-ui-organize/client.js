@@ -77,7 +77,7 @@ widthFollowLayout:["每套布局各自保存宽度","Each layout keeps its own w
 widthGlobal:["所有布局共用一个宽度","All layouts share one width"],
 widthInput:["宽度（像素）","Width in pixels"],
 widthDefaultNote:["默认宽度是 {n}px。","The default width is {n}px."],
-widthRange:["现在可调 {min}–{max}px，窗口中间至少保留 360px。","You can set {min}–{max}px now, leaving at least 360px for the middle of the window."],
+widthRange:["现在可调 {min}–{max}px，窗口中间至少保留360px。右侧面板打开时会为它保留完整宽度，可调上限随可用空间缩小；关闭后恢复你设定的宽度。","You can set {min}–{max}px now, leaving at least 360px for the middle of the window. When the right panel is open it keeps its full width, so the available range can be smaller; closing it restores the width you chose."],
 widthReset:["恢复默认宽度","Restore default width"],
 widthNotWide:["侧栏现在是收起的图标列，展开后才能调整宽度。","The sidebar is collapsed to an icon rail. Expand it to change the width."],
 widthUnsupported:["没有识别出控制侧栏宽度的那一层，所以没有改动宽度。其余布置仍然生效。","The layer that controls the sidebar width was not recognised, so the width was left unchanged. Everything else still works."],
@@ -445,7 +445,7 @@ const CSS_TEXT = "/* All injected chrome lives under the dx- prefix and follows 
 
 
 /* Supplemental rules; kept separate so the original stylesheet stays easy to diff. */
-const EX_CSS_TEXT = "/* Extra rules for the corner edit button, inline drawer rows inside the host boxes and the settings navigation. The host frame is never touched: every box keeps its place and its look, entries only sort inside their own box. */\n.wtg9ga_collapsed .dx-tidy-row{display:none!important}\n.dx-resize-handle.dx-collapsed-handle{display:none}\n.dx-in-drawer{margin-left:22px!important}\n.wtg9ga_collapsed .dx-in-drawer{margin-left:4px!important}\n.dx-drawer-row{box-sizing:border-box;width:auto;align-self:stretch;min-width:0}\n.wtg9ga_collapsed .dx-drawer-row{width:36px!important;align-self:flex-start!important;margin-left:0!important}\n.wtg9ga_collapsed .dx-drawer-row .dx-drawer-head{width:36px;padding:0;justify-content:center}\n.wtg9ga_collapsed .dx-drawer-row .dx-drawer-chev,.wtg9ga_collapsed .dx-drawer-row .dx-drawer-name-wrap,.wtg9ga_collapsed .dx-drawer-row .dx-drawer-count,.wtg9ga_collapsed .dx-drawer-row .dx-drawer-actions,.wtg9ga_collapsed .dx-drawer-row .dx-drawer-more{display:none}\n.dx-hidden-pile{align-self:stretch}\n.dx-drop-left{box-shadow:inset 2px 0 0 0 var(--dsw-alias-state-business-primary,#4176e6)!important;border-radius:7px}\n.dx-drop-right{box-shadow:inset -2px 0 0 0 var(--dsw-alias-state-business-primary,#4176e6)!important;border-radius:7px}\n.dx-settings-nav{position:relative}\n.dx-settings-nav .dx-drawer-row{min-height:40px;border-radius:var(--dsw-radius-md,10px)}\n.dx-settings-nav .dx-drawer-head{height:40px;font-size:14px}\n.dx-settings-nav .dx-drawer-icon{width:24px;height:24px}\n.dx-settings-nav .dx-hidden-pile{align-self:stretch}\n.dx-menu-item[aria-disabled=\"true\"]{opacity:.45;pointer-events:none}\n.dx-toast-stack .dx-toast{animation:dx-toast-in .16s ease-out}\n@keyframes dx-toast-in{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}\n@media (prefers-reduced-motion: reduce){.dx-toast-stack .dx-toast{animation:none!important}}\n.dx-tool-btn.dx-tool-icon{padding:0 6px}\n.dx-config details.dx-card>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px}\n.dx-config details.dx-card>summary::-webkit-details-marker{display:none}\n.wtg9ga_collapsed [data-dx-bound]::before{display:none!important}\n.wtg9ga_collapsed .dx-finish-bar{flex-direction:column;align-items:stretch;gap:6px;min-height:0;padding:6px 0 0}\n.wtg9ga_collapsed .dx-finish-status{display:none}\n.dx-drag-ghost{position:fixed;left:0;top:0;z-index:2147483000;pointer-events:none;max-width:240px;padding:6px 10px;border-radius:8px;background:var(--dsw-alias-bg-layer-2,#fff);border:.5px solid var(--dsw-alias-border-l3,#0000001f);box-shadow:0 6px 18px rgba(0,0,0,.14);color:var(--dsw-alias-label-primary,#0f1115);font-size:13px;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.96}\nbody.dx-drag-active,body.dx-drag-active *{user-select:none!important;-webkit-user-select:none!important}\nbody.dx-drag-active{cursor:grabbing!important}\n.dx-finish-bar.dx-settings-finish{margin:8px 0 0;padding:10px 0 12px}\n.dx-finish-bar.dx-settings-finish .dx-btn{height:30px;padding:0 12px}\n.dx-menu-item.dx-active,.dx-menu-item:hover{background:color-mix(in srgb,var(--dsw-alias-state-business-primary,#4176e6) 12%,transparent);color:var(--dsw-alias-state-business-primary,#4176e6);outline:none}\n.dx-menu-key{margin-left:auto;padding-left:14px;color:var(--dsw-alias-label-tertiary,#8a8f98);font-size:11.5px;white-space:nowrap;flex:none}\n.dx-menu-arrow{display:inline-flex;align-items:center;margin-left:auto;color:var(--dsw-alias-label-tertiary,#8a8f98);flex:none}\n.dx-menu-arrow .dx-svg{width:14px;height:14px}\n.dx-menu-has-sub.dx-open{background:color-mix(in srgb,var(--dsw-alias-state-business-primary,#4176e6) 12%,transparent)}\n.dx-menu.dx-submenu{min-width:190px}\n.dx-config [hidden]{display:none!important}\n.dx-tabs{display:flex;gap:4px;padding:4px;margin-top:2px;border-radius:12px;background:color-mix(in srgb,var(--dsw-alias-border-l3,#0000001f) 45%,transparent)}\n.dx-tab{appearance:none;flex:1;min-width:0;height:32px;padding:0 12px;border:0;border-radius:9px;background:transparent;color:var(--dsw-alias-label-tertiary,#8a8f98);font:inherit;font-size:13.5px;font-weight:500;cursor:pointer;transition:background .16s,color .16s}\n.dx-tab:hover{color:var(--dsw-alias-label-primary,#0f1115)}\n.dx-tab[aria-selected='true']{background:var(--dsw-alias-bg-layer-2,#fff);color:var(--dsw-alias-label-primary,#0f1115);box-shadow:0 1px 2px rgba(0,0,0,.08)}\n.dx-tab:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,#4176e6);outline-offset:1px}\n.dx-tabpanel:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,#4176e6);outline-offset:2px;border-radius:10px}\n.dx-width-presets{display:flex;gap:8px;margin-top:12px}\n.dx-width-presets .dx-btn{flex:1;min-width:0;padding:0 6px;font-variant-numeric:tabular-nums}\n.dx-layout-list.dx-layout-list-first{margin-top:2px;padding-top:0;border-top:0}\n.dx-layout-count{flex:none;font-size:11.5px;color:var(--dsw-alias-label-tertiary,#8a8f98);font-variant-numeric:tabular-nums}\n.dx-switch.dx-switch-lg{width:46px;height:27px;border-radius:14px}\n.dx-switch.dx-switch-lg::after{top:3.5px;left:3.5px;width:20px;height:20px}\n.dx-switch.dx-switch-lg[aria-checked='true']::after{transform:translateX(19px)}\n.dx-config-status{margin:12px 0 0;padding:9px 12px;border-radius:10px;background:color-mix(in srgb,var(--dsw-alias-state-business-primary,#4176e6) 10%,transparent);color:var(--dsw-alias-label-primary,#0f1115);font-size:12.5px;line-height:1.6}\n.dx-import-file{display:none}\n";
+const EX_CSS_TEXT = "/* Extra rules for the corner edit button, inline drawer rows inside the host boxes and the settings navigation. Every native box keeps its place and its look, and entries only sort inside their own box. A custom sidebar width is handled separately by the scoped track rule, which cleanup removes. */\n.dx-host-collapsed .dx-tidy-row{display:none!important}\n.dx-resize-handle.dx-collapsed-handle{display:none}\n.dx-resize-handle.dx-inside-handle{right:0!important;width:8px!important}\n.dx-in-drawer{margin-left:22px!important}\n.dx-host-collapsed .dx-in-drawer{margin-left:4px!important}\n.dx-drawer-row{box-sizing:border-box;width:auto;align-self:stretch;min-width:0}\n.dx-host-collapsed .dx-drawer-row{width:36px!important;align-self:flex-start!important;margin-left:0!important}\n.dx-host-collapsed .dx-drawer-row .dx-drawer-head{width:36px;padding:0;justify-content:center}\n.dx-host-collapsed .dx-drawer-row .dx-drawer-chev,.dx-host-collapsed .dx-drawer-row .dx-drawer-name-wrap,.dx-host-collapsed .dx-drawer-row .dx-drawer-count,.dx-host-collapsed .dx-drawer-row .dx-drawer-actions,.dx-host-collapsed .dx-drawer-row .dx-drawer-more{display:none}\n.dx-hidden-pile{align-self:stretch}\n.dx-drop-left{box-shadow:inset 2px 0 0 0 var(--dsw-alias-state-business-primary,#4176e6)!important;border-radius:7px}\n.dx-drop-right{box-shadow:inset -2px 0 0 0 var(--dsw-alias-state-business-primary,#4176e6)!important;border-radius:7px}\n.dx-settings-nav{position:relative}\n.dx-settings-nav .dx-drawer-row{min-height:40px;border-radius:var(--dsw-radius-md,10px)}\n.dx-settings-nav .dx-drawer-head{height:40px;font-size:14px}\n.dx-settings-nav .dx-drawer-icon{width:24px;height:24px}\n.dx-settings-nav .dx-hidden-pile{align-self:stretch}\n.dx-menu-item[aria-disabled=\"true\"]{opacity:.45;pointer-events:none}\n.dx-toast-stack .dx-toast{animation:dx-toast-in .16s ease-out}\n@keyframes dx-toast-in{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}\n@media (prefers-reduced-motion: reduce){.dx-toast-stack .dx-toast{animation:none!important}}\n.dx-tool-btn.dx-tool-icon{padding:0 6px}\n.dx-config details.dx-card>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px}\n.dx-config details.dx-card>summary::-webkit-details-marker{display:none}\n.dx-host-collapsed [data-dx-bound]::before{display:none!important}\n.dx-host-collapsed .dx-finish-bar{flex-direction:column;align-items:stretch;gap:6px;min-height:0;padding:6px 0 0}\n.dx-host-collapsed .dx-finish-status{display:none}\n.dx-drag-ghost{position:fixed;left:0;top:0;z-index:2147483000;pointer-events:none;max-width:240px;padding:6px 10px;border-radius:8px;background:var(--dsw-alias-bg-layer-2,#fff);border:.5px solid var(--dsw-alias-border-l3,#0000001f);box-shadow:0 6px 18px rgba(0,0,0,.14);color:var(--dsw-alias-label-primary,#0f1115);font-size:13px;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.96}\nbody.dx-drag-active,body.dx-drag-active *{user-select:none!important;-webkit-user-select:none!important}\nbody.dx-drag-active{cursor:grabbing!important}\n.dx-finish-bar.dx-settings-finish{margin:8px 0 0;padding:10px 0 12px}\n.dx-finish-bar.dx-settings-finish .dx-btn{height:30px;padding:0 12px}\n.dx-menu-item.dx-active,.dx-menu-item:hover{background:color-mix(in srgb,var(--dsw-alias-state-business-primary,#4176e6) 12%,transparent);color:var(--dsw-alias-state-business-primary,#4176e6);outline:none}\n.dx-menu-key{margin-left:auto;padding-left:14px;color:var(--dsw-alias-label-tertiary,#8a8f98);font-size:11.5px;white-space:nowrap;flex:none}\n.dx-menu-arrow{display:inline-flex;align-items:center;margin-left:auto;color:var(--dsw-alias-label-tertiary,#8a8f98);flex:none}\n.dx-menu-arrow .dx-svg{width:14px;height:14px}\n.dx-menu-has-sub.dx-open{background:color-mix(in srgb,var(--dsw-alias-state-business-primary,#4176e6) 12%,transparent)}\n.dx-menu.dx-submenu{min-width:190px}\n.dx-config [hidden]{display:none!important}\n.dx-tabs{display:flex;gap:4px;padding:4px;margin-top:2px;border-radius:12px;background:color-mix(in srgb,var(--dsw-alias-border-l3,#0000001f) 45%,transparent)}\n.dx-tab{appearance:none;flex:1;min-width:0;height:32px;padding:0 12px;border:0;border-radius:9px;background:transparent;color:var(--dsw-alias-label-tertiary,#8a8f98);font:inherit;font-size:13.5px;font-weight:500;cursor:pointer;transition:background .16s,color .16s}\n.dx-tab:hover{color:var(--dsw-alias-label-primary,#0f1115)}\n.dx-tab[aria-selected='true']{background:var(--dsw-alias-bg-layer-2,#fff);color:var(--dsw-alias-label-primary,#0f1115);box-shadow:0 1px 2px rgba(0,0,0,.08)}\n.dx-tab:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,#4176e6);outline-offset:1px}\n.dx-tabpanel:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,#4176e6);outline-offset:2px;border-radius:10px}\n.dx-width-presets{display:flex;gap:8px;margin-top:12px}\n.dx-width-presets .dx-btn{flex:1;min-width:0;padding:0 6px;font-variant-numeric:tabular-nums}\n.dx-layout-list.dx-layout-list-first{margin-top:2px;padding-top:0;border-top:0}\n.dx-layout-count{flex:none;font-size:11.5px;color:var(--dsw-alias-label-tertiary,#8a8f98);font-variant-numeric:tabular-nums}\n.dx-switch.dx-switch-lg{width:46px;height:27px;border-radius:14px}\n.dx-switch.dx-switch-lg::after{top:3.5px;left:3.5px;width:20px;height:20px}\n.dx-switch.dx-switch-lg[aria-checked='true']::after{transform:translateX(19px)}\n.dx-config-status{margin:12px 0 0;padding:9px 12px;border-radius:10px;background:color-mix(in srgb,var(--dsw-alias-state-business-primary,#4176e6) 10%,transparent);color:var(--dsw-alias-label-primary,#0f1115);font-size:12.5px;line-height:1.6}\n.dx-import-file{display:none}\n";
 
 
 /* Styles for the three-step first-run guide. */
@@ -496,6 +496,31 @@ function hasClassSuffix(node, suffix){
   for (let i = 0; i < node.classList.length; i++) if (node.classList[i] === target || node.classList[i].endsWith(target)) return true;
   return false;
 }
+/* CSS Modules append a build-local hash prefix to each local class name. Discover that prefix from the live host instead of pinning a release hash. */
+function classPrefixFor(node, suffix){
+  if (!node || !node.classList) return '';
+  const end = '_' + suffix;
+  for (let i = 0; i < node.classList.length; i++) { const token = node.classList[i]; if (token.length > end.length && token.endsWith(end)) return token.slice(0, -end.length); }
+  return '';
+}
+/* The 0.4 frame is a three-track grid. Leave its native inline template untouched and override only the expanded sidebar track in our own stylesheet. */
+function splitHostColumns(raw){
+  const text = String(raw || '').trim(); let depth = 0, i = 0;
+  for (; i < text.length; i++) { const ch = text[i]; if (ch === '(') depth += 1; else if (ch === ')') depth -= 1; else if (/\s/.test(ch) && depth === 0) break; }
+  const first = text.slice(0, i).trim(), rest = text.slice(i).trim();
+  if (!/^\d+(?:\.\d+)?px$/.test(first)) return null;
+  /* The host renders the right column as a minmax floor/ceiling pair. Its ceiling is also the width passed to the right-side panel, so the panel does not shrink with a squeezed track. */
+  const tracks = rest.match(/^minmax\(\s*(\d+(?:\.\d+)?)px\s*,\s*1fr\s*\)\s+minmax\(\s*(\d+(?:\.\d+)?)px\s*,\s*(\d+(?:\.\d+)?)px\s*\)$/);
+  if (!tracks) return null;
+  return { first: first, rest: rest, centerMin: Number(tracks[1]), rightMax: Number(tracks[3]) };
+}
+/* The closest ancestor that actually owns a three-track inline template is the 0.4 frame. A drawer is an overlay, not a grid column. */
+function findHostGridFrame(root){
+  if (!root || root.getAttribute('role') === 'dialog') return null;
+  let el = root.parentElement, steps = 0;
+  while (el && el !== document.body && steps < 4) { if (el.style && splitHostColumns(el.style.getPropertyValue('grid-template-columns'))) return el; el = el.parentElement; steps += 1; }
+  return null;
+}
 function makeEl(tag, cls, text){ const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
 function iconEl(path, cls){ const span = document.createElement('span'); span.style.display = 'inline-flex'; span.innerHTML = svg(path, cls || 'dx-svg'); return span.firstChild; }
 function setDrawerIcon(container, d){
@@ -509,7 +534,22 @@ function injectStyles(){
   const full = CSS_TEXT + '\n' + (typeof EX_CSS_TEXT === 'string' ? EX_CSS_TEXT : '') + (typeof GUIDE_CSS_TEXT === 'string' ? '\n' + GUIDE_CSS_TEXT : '') + (typeof CARD_CSS_TEXT === 'string' ? '\n' + CARD_CSS_TEXT : '') + (typeof FUNC_CSS_TEXT === 'string' ? '\n' + FUNC_CSS_TEXT : '');
   if (style.textContent !== full) style.textContent = full;
 }
-function maxSidebarWidth(){ return Math.max(120, (window.innerWidth || 1280) - 360); }
+/* Keep the native right-side panel's full resolved width and the centre's protected minimum. A squeezed right grid track would otherwise desync the absolutely positioned panel, whose own width comes from the host's unmodified column calculation. */
+function hostSidebarLimit(s){
+  const frame = s && s.hostFrame;
+  if (!frame || !frame.isConnected || s.drawer || frame.hasAttribute('data-sidebar-drawer')) return null;
+  const raw = frame.style.getPropertyValue('grid-template-columns') || frame.style.gridTemplateColumns;
+  const cols = splitHostColumns(raw);
+  if (!cols || !(cols.rightMax > 0)) return null;
+  const rect = typeof frame.getBoundingClientRect === 'function' ? frame.getBoundingClientRect() : null;
+  const width = (rect && rect.width > 0) ? rect.width : (frame.clientWidth > 0 ? frame.clientWidth : (window.innerWidth || 1280));
+  return Math.floor(width - cols.centerMin - cols.rightMax);
+}
+function maxSidebarWidth(ctrl){
+  const globalMax = Math.max(120, (window.innerWidth || 1280) - 360);
+  const hostMax = hostSidebarLimit(ctrl && ctrl.sidebar);
+  return hostMax === null ? globalMax : Math.max(120, Math.min(globalMax, hostMax));
+}
 function clearDropClasses(node){ if (!node || !node.classList) return; node.classList.remove('dx-dragging', 'dx-drop-before', 'dx-drop-after', 'dx-drop-into', 'dx-drop-left', 'dx-drop-right', 'dx-drop-end'); node.removeAttribute('data-dx-drop-label'); }
 
 /* One modal at a time. All keyboard handling is capture-phase so Escape closes this dialog before the Host settings dialog. */
@@ -701,7 +741,44 @@ function iconFingerprint(node){ if (!node) return ''; const svg = node.matches &
 function stableEntryId(out, prefix, label, node, iconNode){ let identity = ''; if (node && node.getAttribute) { for (const a of ['data-panel','data-section','data-entry-id','data-entry','data-command','data-shortcut','href','name']) { const v = node.getAttribute(a); if (v && !(a === 'href' && /^javascript:/i.test(v))) { identity = a + ':' + v; break; } } } if (!identity) identity = iconFingerprint(iconNode || node); const base = identity ? '@' + shortHash(identity) : (labelKey(label) || 'entry'); return uniqueId(out, prefix + base); }
 function uniqueId(out, base){ let id = base, n = 2; while (out.seen[id]) { id = base + '~' + n; n += 1; } out.seen[id] = true; return id; }
 function pushMeta(out, id, label, node, zone, extra){ const m = Object.assign({ id: id, label: label || t('unnamedEntry'), node: node, zone: zone || 'main' }, extra || {}); out.entries.push(m); out.map[id] = m; return m; }
-function classNode(root, name){ if (!root) return null; return root.querySelector('[class~="' + name + '"]'); }
+function classNode(root, name, prefix){
+  if (!root) return null;
+  if (!prefix) return root.querySelector('[class~="' + name + '"]');
+  const token = prefix + '_' + name;
+  for (const el of Array.from(root.querySelectorAll('[class]'))) if (el.classList.contains(token)) return el;
+  return null;
+}
+function classAll(root, name, prefix){
+  if (!root) return [];
+  if (!prefix) return Array.from(root.querySelectorAll('[class~="' + name + '"]'));
+  const token = prefix + '_' + name;
+  return Array.from(root.querySelectorAll('[class]')).filter(function(el){ return el.classList.contains(token); });
+}
+/* Prefer the exact 0.3 markup first. On 0.4, require the expanded sidebar's recognizable parts so an unrelated root class cannot be mistaken for it. */
+function findHostSidebarRoot(){
+  const legacy = document.querySelector('[class~="wtg9ga_root"]:not([role="dialog"])') || document.querySelector('[class~="wtg9ga_root"]');
+  if (legacy) return { root: legacy, prefix: 'wtg9ga' };
+  let fallback = null;
+  const needed = ['logoRow', 'scrollRegion', 'scrollArea', 'panelList', 'footArea', 'footerActions', 'settingsArea'];
+  for (const el of Array.from(document.querySelectorAll('[class]'))) {
+    for (let i = 0; i < el.classList.length; i++) {
+      const token = el.classList[i]; if (!token.endsWith('_root') || token === '_root') continue;
+      const prefix = token.slice(0, -5);
+      if (!needed.every(function(name){ return classNode(el, name, prefix); })) continue;
+      if (el.getAttribute('role') !== 'dialog') return { root: el, prefix: prefix };
+      if (!fallback) fallback = { root: el, prefix: prefix };
+      break;
+    }
+  }
+  return fallback;
+}
+function settingsClassPrefix(panel){
+  const candidates = [];
+  const own = classPrefixFor(panel, 'panel'); if (own) candidates.push(own);
+  for (const el of Array.from(panel.querySelectorAll('[class]'))) { const p = classPrefixFor(el, 'navList'); if (p && candidates.indexOf(p) < 0) candidates.push(p); }
+  for (const prefix of candidates) if (['navList', 'nav', 'header', 'actions'].every(function(name){ return classNode(panel, name, prefix); })) return prefix;
+  return '';
+}
 function actionableIn(boundary){
   if (!boundary) return [];
   const all = Array.from(boundary.querySelectorAll('button, a[href], [role="button"]'));
@@ -717,29 +794,33 @@ function actionableIn(boundary){
 function collectNative(ctrl){
   const out = { sidebar: { ok:false, entries: [], map: {}, seen:{} }, settings: { ok:false, open:false, entries: [], map: {}, seen:{} } };
   const warnings = [];
-  const root = document.querySelector('[class~="wtg9ga_root"]:not([role="dialog"])') || document.querySelector('[class~="wtg9ga_root"]');
+  const foundRoot = findHostSidebarRoot();
+  const root = foundRoot && foundRoot.root;
   out.sidebar.root = root || null;
-  if (!root) { warnings.push(t('regionSidebarRoot')); }
+  if (!root) warnings.push(t('regionSidebarRoot'));
   else {
-    const s = out.sidebar;
-    s.logoRow = classNode(root, 'wtg9ga_logoRow'); s.scrollRegion = classNode(root, 'wtg9ga_scrollRegion'); s.scrollArea = classNode(root, 'wtg9ga_scrollArea'); s.panelList = classNode(root, 'wtg9ga_panelList'); s.footArea = classNode(root, 'wtg9ga_footArea'); s.footerActions = classNode(root, 'wtg9ga_footerActions'); s.settingsArea = classNode(root, 'wtg9ga_settingsArea'); s.regionArea = classNode(root, 'wtg9ga_regionArea'); s.newSessionRow = classNode(root, 'wtg9ga_newSessionRow');
-    s.collapsed = root.classList.contains('wtg9ga_collapsed');
+    const s = out.sidebar; s.prefix = foundRoot.prefix; s.drawer = root.getAttribute('role') === 'dialog'; s.hostFrame = findHostGridFrame(root);
+    s.logoRow = classNode(root, 'logoRow', s.prefix); s.scrollRegion = classNode(root, 'scrollRegion', s.prefix); s.scrollArea = classNode(root, 'scrollArea', s.prefix); s.panelList = classNode(root, 'panelList', s.prefix); s.footArea = classNode(root, 'footArea', s.prefix); s.footerActions = classNode(root, 'footerActions', s.prefix); s.settingsArea = classNode(root, 'settingsArea', s.prefix); s.regionArea = classNode(root, 'regionArea', s.prefix); s.newSessionRow = classNode(root, 'newSessionRow', s.prefix);
+    s.collapsed = root.classList.contains(s.prefix + '_collapsed');
+    /* Supplemental styles use our own marker, so a new host hash never requires a new stylesheet. */
+    for (const marked of Array.from(document.querySelectorAll('.dx-host-collapsed'))) if (marked !== root || !s.collapsed) marked.classList.remove('dx-host-collapsed');
+    root.classList.toggle('dx-host-collapsed', !!s.collapsed);
     const essential = [s.logoRow, s.scrollRegion, s.scrollArea, s.panelList, s.footArea, s.footerActions, s.settingsArea];
     if (essential.some(function(n){ return !n; })) warnings.push(t('regionSidebarParts'));
     else {
       s.ok = true;
-      const brand = classNode(s.logoRow, 'wtg9ga_brand');
+      const brand = classNode(s.logoRow, 'brand', s.prefix);
       if (brand) { const m = pushMeta(s, 'top:brand', t('entryBrand'), brand, 'top'); m.kind = 'brand'; m.box = 'logo'; }
       let toggle = s.logoRow.querySelector('[data-sidebar-toggle]'); if (toggle && !toggle.matches('button,a,[role="button"]')) toggle = toggle.closest('button') || toggle;
       if (toggle && s.logoRow.contains(toggle)) { const m = pushMeta(s, 'top:toggle', nodeLabel(toggle) || '收起 / 展开侧栏', toggle, 'top'); m.kind = 'toggle'; m.box = 'logo'; }
       if (s.newSessionRow) { for (const el of actionableIn(s.newSessionRow)) { const lbl = nodeLabel(el); const id = stableEntryId(s, 'new:', lbl, el); const m = pushMeta(s, id, lbl, el, 'top'); m.kind = 'action'; m.box = 'new'; } }
-      for (const pe of Array.from(s.panelList.querySelectorAll('[class~="wtg9ga_panelEntry"]'))) {
+      for (const pe of classAll(s.panelList, 'panelEntry', s.prefix)) {
         if (pe.closest('.dx-owned')) continue;
-        const row = pe.querySelector('button[class~="wtg9ga_panelRow"]') || pe.querySelector('button'); if (!row) continue;
-        const lbl = nodeLabel(row); const id = stableEntryId(s, 'panel:', lbl, row, classNode(pe, 'wtg9ga_panelGlyph')); const m = pushMeta(s, id, lbl, pe, 'main'); m.kind = 'panel'; m.row = row;
+        const row = classNode(pe, 'panelRow', s.prefix) || pe.querySelector('button'); if (!row) continue;
+        const lbl = nodeLabel(row); const id = stableEntryId(s, 'panel:', lbl, row, classNode(pe, 'panelGlyph', s.prefix)); const m = pushMeta(s, id, lbl, pe, 'main'); m.kind = 'panel'; m.row = row;
       }
       const moreBtn = s.panelList.querySelector('button[aria-haspopup="menu"]');
-      if (moreBtn) { const anchor = moreBtn.closest('[class~="wtg9ga_moreAnchor"]') || moreBtn; const m = pushMeta(s, 'panel:more', nodeLabel(moreBtn), anchor, 'main'); m.kind = 'more'; m.row = moreBtn; }
+      if (moreBtn) { const anchor = moreBtn.closest('[class~="' + s.prefix + '_moreAnchor"]') || moreBtn; const m = pushMeta(s, 'panel:more', nodeLabel(moreBtn), anchor, 'main'); m.kind = 'more'; m.row = moreBtn; }
       if (s.regionArea) { const m = pushMeta(s, 'area:workspaces', t('entryWorkspaces'), s.regionArea, 'main'); m.kind = 'region'; }
       for (const el of actionableIn(s.footerActions)) { const lbl = nodeLabel(el); const id = stableEntryId(s, 'foot:', lbl, el); const m = pushMeta(s, id, lbl, el, 'footer'); m.kind = 'action'; m.box = 'foot'; }
       for (const el of actionableIn(s.settingsArea)) { const lbl = nodeLabel(el); const id = stableEntryId(s, 'set:', lbl, el); const m = pushMeta(s, id, lbl, el, 'settings'); m.kind = 'action'; m.box = 'foot'; }
@@ -748,11 +829,15 @@ function collectNative(ctrl){
   const panel = document.querySelector('[role="dialog"][data-shortcut-modal="settings"]');
   out.settings.panel = panel || null; out.settings.open = !!panel;
   if (panel) {
-    const s = out.settings; s.navList = classNode(panel, 'AnXs9G_navList'); s.nav = classNode(panel, 'AnXs9G_nav'); s.header = classNode(panel, 'AnXs9G_header'); s.actions = classNode(panel, 'AnXs9G_actions'); s.overlay = classNode(panel, 'AnXs9G_overlay');
+    const s = out.settings; s.prefix = settingsClassPrefix(panel);
+    if (s.prefix) {
+      s.navList = classNode(panel, 'navList', s.prefix); s.nav = classNode(panel, 'nav', s.prefix); s.header = classNode(panel, 'header', s.prefix); s.actions = classNode(panel, 'actions', s.prefix); s.overlay = classNode(panel, 'overlay', s.prefix);
+      if (!s.overlay) { let outer = panel.parentElement; while (outer && outer !== document.body && outer !== document.documentElement) { if (outer.classList && outer.classList.contains(s.prefix + '_overlay')) { s.overlay = outer; break; } outer = outer.parentElement; } }
+    }
     if (!s.navList || !s.nav || !s.header || !s.actions) warnings.push(t('regionSettingsPanel'));
     else {
-      s.cells = Array.from(s.navList.querySelectorAll('button[class~="AnXs9G_navCell"]'));
-      if (!s.cells.length) warnings.push(t('regionSettingsPanel')); else { s.ok = true; for (const cell of s.cells) { const lblNode = classNode(cell, 'AnXs9G_navLabel'); const lbl = (lblNode ? lblNode.textContent : nodeLabel(cell)).replace(/\s+/g, ' ').trim(); let own = cell.hasAttribute('data-dx-own-page'); /* The host renders this row from our settings.section registration; the row itself is not ours. Its live localized label identifies it. */ if (!own && lbl === t('nav')) { cell.setAttribute('data-dx-own-page', 'true'); own = true; } const id = own ? SELF_PAGE_TOKEN : stableEntryId(s, 'nav:', lbl, cell, classNode(cell, 'AnXs9G_navIcon')); const m = pushMeta(s, id, lbl, cell, 'main'); m.kind = 'cell'; m.own = own; } }
+      s.cells = classAll(s.navList, 'navCell', s.prefix);
+      if (!s.cells.length) warnings.push(t('regionSettingsPanel')); else { s.ok = true; for (const cell of s.cells) { const lblNode = classNode(cell, 'navLabel', s.prefix); const lbl = (lblNode ? lblNode.textContent : nodeLabel(cell)).replace(/\s+/g, ' ').trim(); let own = cell.hasAttribute('data-dx-own-page'); /* The host renders this row from our settings.section registration; the row itself is not ours. Its live localized label identifies it. */ if (!own && lbl === t('nav')) { cell.setAttribute('data-dx-own-page', 'true'); own = true; } const id = own ? SELF_PAGE_TOKEN : stableEntryId(s, 'nav:', lbl, cell, classNode(cell, 'navIcon', s.prefix)); const m = pushMeta(s, id, lbl, cell, 'main'); m.kind = 'cell'; m.own = own; } }
     }
   }
   ctrl.warnings = warnings; ctrl.sidebar = out.sidebar; ctrl.settings = out.settings;
@@ -1051,7 +1136,7 @@ function renderAll(ctrl){
     clearNativeProps(ctrl); captureHostWidth(ctrl); applySidebarNative(ctrl); applyWidth(ctrl); applySettingsNative(ctrl); syncEditingClass(ctrl);
     if (fixed) showToast(ctrl, t('zoneDrawerFixed'));
     mountFinishBar(ctrl, ctrl.sidebar); mountSettingsFinishBar(ctrl, ctrl.settings); updateConfigPage(ctrl);
-  } catch (e) { dxWarn('render', e); } finally { ctrl.rendering = false; observeHost(ctrl); }
+  } catch (e) { dxWarn('render', e); } finally { ctrl.rendering = false; observeHost(ctrl); watchHostGrid(ctrl, ctrl.sidebar); }
 }
 
 
@@ -1427,22 +1512,120 @@ function toggleEditFrom(ctrl, origin){
 /* Settings page, backup tab: read the guide again without leaving the page. */
 function replayGuideAction(ctrl){ if (!ctrl || ctrl.disposed || ctrl.activeModal) return; dialogGuide(ctrl, { fromEdit: false }).then(function(){ markGuideSeen(ctrl); }).catch(function(e){ dxWarn('guide', e); }); }
 /* Width control. */
-function captureHostWidth(ctrl){ if (ctrl.hostCaptured || !ctrl.sidebar || !ctrl.sidebar.root || !ctrl.sidebar.ok || ctrl.sidebar.collapsed) return; const root = ctrl.sidebar.root; const raw = root.style.getPropertyValue('width'); const rect = root.getBoundingClientRect(); let n = parseFloat(raw); if (!isFinite(n) || n <= 0) n = Math.round(rect.width); if (!isFinite(n) || n <= 0) return; ctrl.hostRawWidth = raw || ''; ctrl.hostDefaultWidth = Math.round(n); ctrl.hostCaptured = true; }
+const HOST_GRID_STYLE_ID = 'dx-ui-organize-host-grid';
+const HOST_FRAME_ATTR = 'data-dx-host-frame';
+const HOST_FRAME_VALUE = 'dx-organize-custom';
+const HOST_WIDTH_ATTR = 'data-dx-host-width';
+function clearHostGrid(ctrl){
+  ctrl.hostGridActive = false; ctrl.hostGridFrame = null;
+  for (const node of Array.from(document.querySelectorAll('[' + HOST_FRAME_ATTR + '="' + HOST_FRAME_VALUE + '"]'))) { try { node.removeAttribute(HOST_FRAME_ATTR); } catch (_) {} }
+  for (const node of Array.from(document.querySelectorAll('[' + HOST_WIDTH_ATTR + ']'))) { try { node.removeAttribute(HOST_WIDTH_ATTR); } catch (_) {} }
+  const existing = document.getElementById(HOST_GRID_STYLE_ID); if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
+  ctrl.gridStyle = null;
+}
+/* The native frame template uses the sidebar track first. Copy its remaining tracks verbatim so the main and right columns retain the host's own responsive minimums. */
+function applyHostSidebarTrack(ctrl, width, s){
+  const frame = s && s.hostFrame;
+  if (!frame || !frame.isConnected || frame.hasAttribute('data-sidebar-drawer')) { clearHostGrid(ctrl); return false; }
+  const cols = splitHostColumns(frame.style.getPropertyValue('grid-template-columns') || frame.style.gridTemplateColumns);
+  if (!cols) { clearHostGrid(ctrl); return false; }
+  let sheet = ctrl.gridStyle;
+  if (!sheet || !sheet.isConnected) { sheet = document.createElement('style'); sheet.id = HOST_GRID_STYLE_ID; (document.head || document.documentElement).appendChild(sheet); ctrl.gridStyle = sheet; }
+  const w = Math.round(width), frameRule = '[' + HOST_FRAME_ATTR + '="' + HOST_FRAME_VALUE + '"]';
+  const rule = frameRule + '{grid-template-columns:' + w + 'px ' + cols.rest + '!important;transition:none!important}'
+    + frameRule + '>[data-side="sidebar"]{display:none!important}'
+    + frameRule + ' [' + HOST_WIDTH_ATTR + ']{width:' + w + 'px!important}';
+  if (sheet.textContent !== rule) sheet.textContent = rule;
+  if (frame.getAttribute(HOST_FRAME_ATTR) !== HOST_FRAME_VALUE) frame.setAttribute(HOST_FRAME_ATTR, HOST_FRAME_VALUE);
+  s.root.setAttribute(HOST_WIDTH_ATTR, 'active');
+  ctrl.hostGridFrame = frame; ctrl.hostGridActive = true;
+  return true;
+}
+/* Watch only native frame attributes. Our grid lives in a stylesheet, so writing it cannot feed this observer. */
+function watchHostGrid(ctrl, s){
+  const frame = s && s.root ? s.hostFrame : null, root = s && s.root ? s.root : null, legacy = s && s.prefix === 'wtg9ga';
+  if (ctrl.hostGridObserved === frame && ctrl.hostGridRootObserved === root) return;
+  if (ctrl.gridObserver) { try { ctrl.gridObserver.disconnect(); } catch (_) {} }
+  ctrl.hostGridObserved = frame || null; ctrl.hostGridRootObserved = root || null;
+  if ((!frame && (!root || legacy)) || typeof MutationObserver === 'undefined') return;
+  if (!ctrl.gridObserver) ctrl.gridObserver = new MutationObserver(function(){ if (!ctrl.disposed) scheduleRender(ctrl); });
+  try {
+    /* A native rightbar/window change rewrites the frame tracks; React may also replace the docked root or rewrite its inline width and collapsed class. Only observe the attributes this plugin does not author, and ignore our own pending render to avoid feedback. */
+    if (frame) ctrl.gridObserver.observe(frame, { attributes: true, attributeFilter: ['style', 'data-sidebar-drawer'] });
+    if (root && !legacy && root !== frame) ctrl.gridObserver.observe(root, { attributes: true, attributeFilter: ['style', 'class', 'role'] });
+  } catch (_) {}
+}
+/* On a narrow window the host presents the sidebar as an overlay. Release our inline override so its own column width governs the drawer; the saved preference stays ready for the docked sidebar. */
+function releaseDrawerWidth(ctrl, root){
+  if (!root) return;
+  if (ctrl.positionChanged) { root.style.removeProperty('position'); ctrl.positionChanged = false; }
+  if (root.style.getPropertyPriority('width') === 'important') {
+    const raw = root.parentElement && root.parentElement.style.getPropertyValue('width');
+    if (raw) root.style.setProperty('width', raw, ''); else root.style.removeProperty('width');
+  }
+  if (!root.getAttribute('style')) root.removeAttribute('style');
+  ctrl.effectiveWidth = ctrl.hostDefaultWidth || null;
+}
+function captureHostWidth(ctrl){
+  if (ctrl.hostCaptured || !ctrl.sidebar || !ctrl.sidebar.root || !ctrl.sidebar.ok || ctrl.sidebar.collapsed) return;
+  const root = ctrl.sidebar.root; const raw = root.style.getPropertyValue('width'); const rect = root.getBoundingClientRect();
+  let n = parseFloat(raw); if (!isFinite(n) || n <= 0) n = Math.round(rect.width); if (!isFinite(n) || n <= 0) return;
+  ctrl.hostRawWidth = raw || ''; ctrl.hostDefaultWidth = Math.round(n); ctrl.hostCaptured = true;
+}
 function effectiveWidthSetting(ctrl){ const ws = working(ctrl, 'sidebar'); if (ws.widthMode === 'global') return typeof ws.globalWidth === 'number' ? ws.globalWidth : null; const l = activeLayout(ws, 'sidebar'); return l && typeof l.width === 'number' ? l.width : null; }
-function restoreNativeWidth(ctrl){ const s = ctrl.sidebar; if (!s || !s.root) return; const root = s.root; root.style.removeProperty('width'); if (ctrl.hostRawWidth) root.style.setProperty('width', ctrl.hostRawWidth, ''); if (ctrl.positionChanged) { root.style.removeProperty('position'); ctrl.positionChanged = false; } if (!root.getAttribute('style')) root.removeAttribute('style'); ctrl.effectiveWidth = ctrl.hostDefaultWidth || null; }
-function ensureResizeHandle(ctrl){ const s = ctrl.sidebar, root = s.root; if (!ctrl.resizeHandle || ctrl.handleRoot !== root) { if (ctrl.resizeHandle && ctrl.resizeHandle.parentNode) ctrl.resizeHandle.parentNode.removeChild(ctrl.resizeHandle); const h = makeEl('div', 'dx-resize-handle'); h.title = t('dragTitle'); h.setAttribute('role', 'separator'); h.setAttribute('aria-orientation', 'vertical'); h.setAttribute('aria-label', t('dragTitle')); h.addEventListener('pointerdown', function(e){ beginWidthDrag(ctrl, e); }); h.addEventListener('dblclick', function(e){ e.preventDefault(); e.stopPropagation(); resetWidthToHost(ctrl); }); h.addEventListener('contextmenu', function(e){ e.stopPropagation(); }); const bub = makeEl('span', 'dx-resize-bubble'); bub.setAttribute('aria-hidden', 'true'); h.appendChild(bub); ctrl.resizeBubble = bub; ctrl.resizeHandle = h; ctrl.handleRoot = root; } if (ctrl.resizeHandle.parentNode !== root) root.appendChild(ctrl.resizeHandle); ctrl.resizeHandle.classList.toggle('dx-collapsed-handle', !!s.collapsed); try { if (window.getComputedStyle(root).position === 'static') { root.style.setProperty('position', 'relative'); ctrl.positionChanged = true; } } catch (_) {} }
+function restoreNativeWidth(ctrl){
+  clearHostGrid(ctrl);
+  const s = ctrl.sidebar; if (!s || !s.root) return; const root = s.root;
+  if (s.drawer) { releaseDrawerWidth(ctrl, root); return; }
+  root.style.removeProperty('width'); if (ctrl.hostRawWidth) root.style.setProperty('width', ctrl.hostRawWidth, '');
+  if (ctrl.positionChanged) { root.style.removeProperty('position'); ctrl.positionChanged = false; }
+  if (!root.getAttribute('style')) root.removeAttribute('style');
+  ctrl.effectiveWidth = ctrl.hostDefaultWidth || null;
+}
+function ensureResizeHandle(ctrl){
+  const s = ctrl.sidebar, root = s.root;
+  if (!ctrl.resizeHandle || ctrl.handleRoot !== root) {
+    if (ctrl.resizeHandle && ctrl.resizeHandle.parentNode) ctrl.resizeHandle.parentNode.removeChild(ctrl.resizeHandle);
+    const h = makeEl('div', 'dx-resize-handle'); h.title = t('dragTitle'); h.setAttribute('role', 'separator'); h.setAttribute('aria-orientation', 'vertical'); h.setAttribute('aria-label', t('dragTitle')); h.addEventListener('pointerdown', function(e){ beginWidthDrag(ctrl, e); });
+    h.addEventListener('dblclick', function(e){ e.preventDefault(); e.stopPropagation(); resetWidthToHost(ctrl); }); h.addEventListener('contextmenu', function(e){ e.stopPropagation(); });
+    const bub = makeEl('span', 'dx-resize-bubble'); bub.setAttribute('aria-hidden', 'true'); h.appendChild(bub); ctrl.resizeBubble = bub; ctrl.resizeHandle = h; ctrl.handleRoot = root;
+  }
+  if (ctrl.resizeHandle.parentNode !== root) root.appendChild(ctrl.resizeHandle);
+  ctrl.resizeHandle.classList.toggle('dx-collapsed-handle', !!s.collapsed);
+  /* The target sidebar column clips overflow; keep the hit strip and its visible cue inside the root's right edge. */
+  ctrl.resizeHandle.classList.toggle('dx-inside-handle', !!s.hostFrame);
+  try { if (window.getComputedStyle(root).position === 'static') { root.style.setProperty('position', 'relative'); ctrl.positionChanged = true; } } catch (_) {}
+}
 function removeResizeHandle(ctrl){ if (ctrl.resizeHandle && ctrl.resizeHandle.parentNode) ctrl.resizeHandle.parentNode.removeChild(ctrl.resizeHandle); ctrl.resizeHandle = null; ctrl.handleRoot = null; ctrl.resizeBubble = null; }
-function applyWidth(ctrl){ const s = ctrl.sidebar; if (!s || !s.root) return; const root = s.root; if (!ctrl.state.master || !s.ok) { removeResizeHandle(ctrl); restoreNativeWidth(ctrl); return; } ensureResizeHandle(ctrl); if (s.collapsed) { root.style.removeProperty('width'); ctrl.effectiveWidth = ctrl.hostDefaultWidth || null; return; } const value = effectiveWidthSetting(ctrl); if (typeof value === 'number') { const w = clamp(Math.round(value), 120, maxSidebarWidth()); const v = w + 'px'; if (root.style.getPropertyValue('width') !== v || root.style.getPropertyPriority('width') !== 'important') root.style.setProperty('width', v, 'important'); ctrl.effectiveWidth = w; } else { if (ctrl.hostRawWidth) { if (root.style.getPropertyValue('width') !== ctrl.hostRawWidth || root.style.getPropertyPriority('width') !== '') root.style.setProperty('width', ctrl.hostRawWidth, ''); } else { root.style.removeProperty('width'); if (!root.getAttribute('style') && !ctrl.positionChanged) root.removeAttribute('style'); } ctrl.effectiveWidth = ctrl.hostDefaultWidth || null; } }
+function applyWidth(ctrl){
+  const s = ctrl.sidebar; if (!s || !s.root) return; const root = s.root;
+  if (s.drawer) { removeResizeHandle(ctrl); clearHostGrid(ctrl); releaseDrawerWidth(ctrl, root); return; }
+  if (!ctrl.state.master || !s.ok) { removeResizeHandle(ctrl); restoreNativeWidth(ctrl); return; }
+  ensureResizeHandle(ctrl);
+  if (s.collapsed) { clearHostGrid(ctrl); root.style.removeProperty('width'); ctrl.effectiveWidth = ctrl.hostDefaultWidth || null; return; }
+  const value = effectiveWidthSetting(ctrl);
+  if (typeof value === 'number') {
+    const w = clamp(Math.round(value), 120, maxSidebarWidth(ctrl)); const v = w + 'px';
+    applyHostSidebarTrack(ctrl, w, s);
+    if (root.style.getPropertyValue('width') !== v || root.style.getPropertyPriority('width') !== 'important') root.style.setProperty('width', v, 'important');
+    ctrl.effectiveWidth = w;
+  } else {
+    clearHostGrid(ctrl);
+    if (ctrl.hostRawWidth) { if (root.style.getPropertyValue('width') !== ctrl.hostRawWidth || root.style.getPropertyPriority('width') !== '') root.style.setProperty('width', ctrl.hostRawWidth, ''); }
+    else { root.style.removeProperty('width'); if (!root.getAttribute('style') && !ctrl.positionChanged) root.removeAttribute('style'); }
+    ctrl.effectiveWidth = ctrl.hostDefaultWidth || null;
+  }
+}
 function setCustomWidth(ctrl, value, fromDrag, beforeSnap){
   if (!ctrl.state.master) return;
-  const v = clamp(Math.round(Number(value) || 120), 120, maxSidebarWidth());
+  const v = clamp(Math.round(Number(value) || 120), 120, maxSidebarWidth(ctrl));
   const before = beforeSnap || (fromDrag ? null : regionSnapshot(ctrl, 'sidebar'));
   const ws = working(ctrl, 'sidebar');
   if (ws.widthMode === 'global') ws.globalWidth = v; else { const l = activeLayout(ws, 'sidebar'); if (l) l.width = v; }
   if (fromDrag) {
-    /* Live preview: one inline style write per frame. No storage write, no forced layout, no config rebuild; the value is committed when the pointer is released. */
+    /* Live preview: inline preview plus our own track rule, one write per frame. No storage write, no forced layout, no config rebuild; commit on pointerup. */
     ctrl.effectiveWidth = v; const root = ctrl.sidebar && ctrl.sidebar.root;
-    if (root) root.style.setProperty('width', v + 'px', 'important');
+    if (root) { root.style.setProperty('width', v + 'px', 'important'); applyHostSidebarTrack(ctrl, v, ctrl.sidebar); }
     if (isEditing(ctrl, 'sidebar')) markDirty(ctrl, 'sidebar');
     return;
   }
@@ -1465,7 +1648,7 @@ function beginWidthDrag(ctrl, e){
   if (bubble) { bubble.textContent = String(startW); place(e); }
   let pending = null, raf = 0, done = false;
   const paint = function(){ raf = 0; if (pending == null || done) return; setCustomWidth(ctrl, pending, true); if (bubble) bubble.textContent = String(Math.round(ctrl.effectiveWidth)); };
-  const move = function(ev){ place(ev); pending = clamp(Math.round(startW + ev.clientX - startX), 120, maxSidebarWidth()); if (!raf) { try { raf = window.requestAnimationFrame(paint); } catch (_) { paint(); } } };
+  const move = function(ev){ place(ev); pending = clamp(Math.round(startW + ev.clientX - startX), 120, maxSidebarWidth(ctrl)); if (!raf) { try { raf = window.requestAnimationFrame(paint); } catch (_) { paint(); } } };
   const cleanup = function(commit, reschedule){
     if (done) return; done = true;
     window.removeEventListener('pointermove', move, true); window.removeEventListener('pointerup', up, true); window.removeEventListener('pointercancel', cancel, true);
@@ -1495,9 +1678,10 @@ function bindInteractions(ctrl){
   add(document, 'keydown', function(e){ if (e.key !== 'Escape' || (!ctrl.drag && !ctrl.press)) return; e.preventDefault(); e.stopImmediatePropagation(); endDrag(ctrl, false); }, true);
   add(document, 'contextmenu', function(e){ if (!ctrl.state.master) return; const el = e.target && e.target.closest ? e.target.closest('[data-dx-bound="entry"]') : null; if (!el) return; const s = ctrl.sidebar; let region = null; if (s && s.root && s.root.contains(el)) region = 'sidebar'; else if (ctrl.settings && ctrl.settings.navList && ctrl.settings.navList.contains(el)) region = 'settings'; if (!region) return; if (!isEditing(ctrl, region) && !ctrl.state.gates.context) return; const id = el.getAttribute('data-dx-id'); if (!id || !ctrl[region].map[id]) return; e.preventDefault(); e.stopPropagation(); openEntryMenu(ctrl, region, id, e.clientX, e.clientY); }, false);
   /* Cancel a dirty edit before the host's mask or close button can dismiss Settings. Both the pointer press and the following click must be blocked; otherwise React's onClick runs while our Save/Discard dialog is open. */
-  const interceptSettingsClose = function(e){ if (!isEditing(ctrl, 'settings') || !ctrl.state.master) return; const s = ctrl.settings; if (!s || !s.open || !s.panel) return; const el = e.target && e.target.closest ? e.target : null; if (!el) return; const overlay = el.closest('[class~="AnXs9G_overlay"]'); const closeBtn = el.closest('button[class~="AnXs9G_close"]'); const outside = !!overlay && !s.panel.contains(el); const onCloseButton = !!closeBtn && s.panel.contains(closeBtn); if (!outside && !onCloseButton) return; e.preventDefault(); e.stopImmediatePropagation(); if (ctrl.activeModal || ctrl.leaveInterceptPending) return; ctrl.leaveInterceptPending = true; guardLeave(ctrl, 'settings').then(function(ok){ ctrl.leaveInterceptPending = false; if (!ok || ctrl.disposed) return; ctrl.requestSettingsClose = true; const now = ctrl.settings || {}; const p = now.panel; const btn = p && p.querySelector('button[class~="AnXs9G_close"]'); if (btn) btn.click(); else if (now.overlay) now.overlay.click(); }); };
+  const hostChrome = function(el, suffix){ const prefix = ctrl.settings && ctrl.settings.prefix; if (!prefix || !el || !el.closest) return null; const token = prefix + '_' + suffix; for (let n = el; n && n.nodeType === 1; n = n.parentElement) if (n.classList && n.classList.contains(token)) return n; return null; };
+  const interceptSettingsClose = function(e){ if (!isEditing(ctrl, 'settings') || !ctrl.state.master) return; const s = ctrl.settings; if (!s || !s.open || !s.panel) return; const el = e.target && e.target.closest ? e.target : null; if (!el) return; const overlay = hostChrome(el, 'overlay'); const closeBtn = hostChrome(el, 'close'); const outside = !!overlay && !s.panel.contains(el); const onCloseButton = !!closeBtn && s.panel.contains(closeBtn); if (!outside && !onCloseButton) return; e.preventDefault(); e.stopImmediatePropagation(); if (ctrl.activeModal || ctrl.leaveInterceptPending) return; ctrl.leaveInterceptPending = true; guardLeave(ctrl, 'settings').then(function(ok){ ctrl.leaveInterceptPending = false; if (!ok || ctrl.disposed) return; ctrl.requestSettingsClose = true; const now = ctrl.settings || {}; const p = now.panel; const btn = p && classNode(p, 'close', ctrl.settings && ctrl.settings.prefix); if (btn) btn.click(); else if (now.overlay) now.overlay.click(); }); };
   add(document, 'pointerdown', interceptSettingsClose, true); add(document, 'click', interceptSettingsClose, true);
-  add(document, 'keydown', function(e){ if (e.key !== 'Escape' || ctrl.activeModal || ctrl.menuEl || !isEditing(ctrl, 'settings') || !ctrl.state.master) return; const s = ctrl.settings; if (!s || !s.open || !s.panel) return; e.preventDefault(); e.stopImmediatePropagation(); guardLeave(ctrl, 'settings').then(function(ok){ if (!ok || ctrl.disposed) return; ctrl.requestSettingsClose = true; const p = ctrl.settings && ctrl.settings.panel; const btn = p && p.querySelector('button[class~="AnXs9G_close"]'); if (btn) btn.click(); else if (s.overlay) s.overlay.click(); }); }, true);
+  add(document, 'keydown', function(e){ if (e.key !== 'Escape' || ctrl.activeModal || ctrl.menuEl || !isEditing(ctrl, 'settings') || !ctrl.state.master) return; const s = ctrl.settings; if (!s || !s.open || !s.panel) return; e.preventDefault(); e.stopImmediatePropagation(); guardLeave(ctrl, 'settings').then(function(ok){ if (!ok || ctrl.disposed) return; ctrl.requestSettingsClose = true; const p = ctrl.settings && ctrl.settings.panel; const btn = p && classNode(p, 'close', ctrl.settings && ctrl.settings.prefix); if (btn) btn.click(); else if (s.overlay) s.overlay.click(); }); }, true);
   /* Ctrl/Cmd+Z undoes the last step, Ctrl+Y or Ctrl+Shift+Z brings it back. Typing inside a field keeps its own text undo, and an empty stack is left to the host. */
   add(document, 'keydown', function(e){ if (e.altKey || !(e.ctrlKey || e.metaKey) || ctrl.disposed || ctrl.activeModal || ctrl.menuEl) return; const k = String(e.key || '').toLowerCase(); const wantUndo = k === 'z' && !e.shiftKey; const wantRedo = k === 'y' || (k === 'z' && e.shiftKey); if (!wantUndo && !wantRedo) return; const el = e.target; if (el && el.closest && el.closest('input, textarea, select, [contenteditable="true"], [contenteditable=""]')) return; if (wantUndo ? !canUndo(ctrl) : !canRedo(ctrl)) return; e.preventDefault(); e.stopPropagation(); if (wantUndo) undoStep(ctrl); else redoStep(ctrl); }, true);
   add(window, 'resize', function(){ scheduleRender(ctrl); });
@@ -1671,7 +1855,7 @@ function importText(ctrl, text){
   renderAll(ctrl); showToast(ctrl, ctrl.configStatus, {duration:5000});
 }
 async function importFileChosen(ctrl, file){ if (!file) return; if (anyEditing(ctrl) && !(await settleAll(ctrl))) return; if (ctrl.disposed) return; try { const text = await file.text(); if (ctrl.disposed) return; importText(ctrl, text); } catch (e) { ctrl.configStatus = t('importRead', {detail:String(e && e.message || e)}); renderAll(ctrl); dialogNotice(ctrl, t('readFailedTitle'), ctrl.configStatus); } }
-function refreshWidthUI(ctrl){ const w = ctrl.effectiveWidth || effectiveWidthSetting(ctrl) || ctrl.hostDefaultWidth; if (ctrl.widthNumber && ctrl.widthNumber.isConnected) ctrl.widthNumber.value = String(w || 120); if (ctrl.widthRange && ctrl.widthRange.isConnected) ctrl.widthRange.value = String(clamp(w || 120, 120, maxSidebarWidth())); const set = effectiveWidthSetting(ctrl); if (ctrl.widthReset && ctrl.widthReset.isConnected) ctrl.widthReset.disabled = set === null; }
+function refreshWidthUI(ctrl){ const w = ctrl.effectiveWidth || effectiveWidthSetting(ctrl) || ctrl.hostDefaultWidth; const maxW = maxSidebarWidth(ctrl); if (ctrl.widthNumber && ctrl.widthNumber.isConnected) { ctrl.widthNumber.max = String(maxW); ctrl.widthNumber.value = String(clamp(w || 120, 120, maxW)); } if (ctrl.widthRange && ctrl.widthRange.isConnected) { ctrl.widthRange.max = String(maxW); ctrl.widthRange.value = String(clamp(w || 120, 120, maxW)); } const set = effectiveWidthSetting(ctrl); if (ctrl.widthReset && ctrl.widthReset.isConnected) ctrl.widthReset.disabled = set === null; }
 
 /* Whole-state steps. Each layout-level action is recorded once, at the outermost call, so nested calls (an import that also adds layouts) stay a single undo step. Resets start a fresh history. */
 function stateStep(ctrl, labelOf, inner, args){
@@ -1772,7 +1956,7 @@ function buildConfigPage(ctrl){
 
   /* Sidebar width: presets, number, slider, reset. */
   const widthCard = cfgCard(tabCommon, t('widthTitle'), t('widthDesc'), null, 'width');
-  const sidebarKnown = !!(ctrl.sidebar && ctrl.sidebar.ok); const collapsed = !!(ctrl.sidebar && ctrl.sidebar.collapsed); const maxW = maxSidebarWidth(); const explicit = effectiveWidthSetting(ctrl); const shownW = explicit !== null ? clamp(Math.round(explicit), 120, maxW) : clamp(ctrl.hostDefaultWidth || 120, 120, maxW);
+  const sidebarKnown = !!(ctrl.sidebar && ctrl.sidebar.ok); const collapsed = !!(ctrl.sidebar && ctrl.sidebar.collapsed); const maxW = maxSidebarWidth(ctrl); const explicit = effectiveWidthSetting(ctrl); const shownW = explicit !== null ? clamp(Math.round(explicit), 120, maxW) : clamp(ctrl.hostDefaultWidth || 120, 120, maxW);
   if (sidebarKnown) {
     const presets = makeEl('div', 'dx-width-presets');
     for (const n of [240, 280, 320, 360]) { const pb = cfgButton(String(n), 'sm', function(){ setCustomWidth(ctrl, clamp(n, 120, maxW)); refreshWidthUI(ctrl); }, t('widthPreset', { n: n })); pb.setAttribute('aria-label', t('widthPreset', { n: n })); pb.disabled = collapsed; presets.appendChild(pb); }
@@ -1825,6 +2009,7 @@ function disposeController(ctrl){
   /* Cordis teardown means the host is stopping the plugin. The saved switches stay exactly as the user left them, so enabling the plugin again brings back the same handles. Only a manual all-four-gates-off (recorded by toggleGateAction as needsReenable) stays dormant on the next load. An ordinary page refresh does not run this cleanup either. */
   if (ctrl.raf) { try { window.cancelAnimationFrame(ctrl.raf); } catch (_) {} ctrl.raf = 0; }
   if (ctrl.observer) { try { ctrl.observer.disconnect(); } catch (_) {} }
+  if (ctrl.gridObserver) { try { ctrl.gridObserver.disconnect(); } catch (_) {} }
   if (ctrl.toastTimer) { clearTimeout(ctrl.toastTimer); ctrl.toastTimer = null; }
   for (const e of (ctrl.toasts || [])) { try { if (e.timer) clearTimeout(e.timer); } catch (_) {} } ctrl.toasts = []; ctrl.toastLast = null;
   for (const pair of (ctrl.listeners || [])) { try { pair[0].removeEventListener(pair[1], pair[2], pair[3]); } catch (_) {} }
@@ -1841,8 +2026,10 @@ function disposeController(ctrl){
   ctrl.toastStack = null;
   try { removeResizeHandle(ctrl); } catch (_) {}
   try { clearNativeProps(ctrl, true); } catch (_) {}
+  try { clearHostGrid(ctrl); } catch (_) {}
   try { restoreNativeWidth(ctrl); } catch (_) {}
   for (const node of Array.from(document.querySelectorAll('[data-dx-own-page]'))) { try { node.removeAttribute('data-dx-own-page'); } catch (_) {} }
+  for (const node of Array.from(document.querySelectorAll('.dx-host-collapsed'))) { try { node.classList.remove('dx-host-collapsed'); } catch (_) {} }
   document.body.classList.remove('dx-editing'); try { syncEditingClass(ctrl, true); } catch (_) {}
   document.body.classList.remove('dx-resizing');
   document.body.style.cursor = '';

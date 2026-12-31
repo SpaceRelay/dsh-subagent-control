@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.1.0 — 2026-12-31
+
+Compatibility update for DeepSeek Harness 0.4. Published through the repository's GitHub Actions trusted-publishing workflow.
+
+- Recognise the sidebar and Settings class prefixes from the live DOM instead of relying only on the 0.3 generated hashes, and support the 0.4 markup for the sidebar, Settings navigation, close controls and Escape handling. Existing 0.3 layouts, saved widths and legacy migration remain supported.
+- Fit a custom sidebar width to the 0.4 frame grid instead of only styling the sidebar root. When the right panel is open, its full width and the centre column's minimum are reserved; the saved width is kept and comes back when the panel closes. Drawer mode, collapsing, React re-renders and replacement of the sidebar node are handled, and disabling or disposing the plugin removes the added track rule.
+- Declare `engines.dsh` as `>=0.3.0-rc.5`: the upper bound is removed while the existing lower bound is kept.
+- Validation: the 1.1.0 package entry loaded and became active in both the 0.4.0-rc.2 and 0.4.1-alpha.1 runtimes. The offline suite passes 31 groups, including seven regression checks against the 0.4 host structure. Width behaviour was checked separately in real Chromium using isolated geometry fixtures. Full desktop-window acceptance across themes and zoom levels was not performed.
+
 ## 1.0.1 — 2026-12-28
 
 Patch release published through the repository's GitHub Actions trusted-publishing workflow. There are no runtime or interface changes; the client bundle is unchanged from 1.0.0.

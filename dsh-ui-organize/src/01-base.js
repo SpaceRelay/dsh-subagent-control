@@ -73,7 +73,7 @@ widthFollowLayout:["每套布局各自保存宽度","Each layout keeps its own w
 widthGlobal:["所有布局共用一个宽度","All layouts share one width"],
 widthInput:["宽度（像素）","Width in pixels"],
 widthDefaultNote:["默认宽度是 {n}px。","The default width is {n}px."],
-widthRange:["现在可调 {min}–{max}px，窗口中间至少保留 360px。","You can set {min}–{max}px now, leaving at least 360px for the middle of the window."],
+widthRange:["现在可调 {min}–{max}px，窗口中间至少保留360px。右侧面板打开时会为它保留完整宽度，可调上限随可用空间缩小；关闭后恢复你设定的宽度。","You can set {min}–{max}px now, leaving at least 360px for the middle of the window. When the right panel is open it keeps its full width, so the available range can be smaller; closing it restores the width you chose."],
 widthReset:["恢复默认宽度","Restore default width"],
 widthNotWide:["侧栏现在是收起的图标列，展开后才能调整宽度。","The sidebar is collapsed to an icon rail. Expand it to change the width."],
 widthUnsupported:["没有识别出控制侧栏宽度的那一层，所以没有改动宽度。其余布置仍然生效。","The layer that controls the sidebar width was not recognised, so the width was left unchanged. Everything else still works."],

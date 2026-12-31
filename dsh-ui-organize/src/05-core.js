@@ -49,7 +49,44 @@ function iconFingerprint(node){ if (!node) return ''; const svg = node.matches &
 function stableEntryId(out, prefix, label, node, iconNode){ let identity = ''; if (node && node.getAttribute) { for (const a of ['data-panel','data-section','data-entry-id','data-entry','data-command','data-shortcut','href','name']) { const v = node.getAttribute(a); if (v && !(a === 'href' && /^javascript:/i.test(v))) { identity = a + ':' + v; break; } } } if (!identity) identity = iconFingerprint(iconNode || node); const base = identity ? '@' + shortHash(identity) : (labelKey(label) || 'entry'); return uniqueId(out, prefix + base); }
 function uniqueId(out, base){ let id = base, n = 2; while (out.seen[id]) { id = base + '~' + n; n += 1; } out.seen[id] = true; return id; }
 function pushMeta(out, id, label, node, zone, extra){ const m = Object.assign({ id: id, label: label || t('unnamedEntry'), node: node, zone: zone || 'main' }, extra || {}); out.entries.push(m); out.map[id] = m; return m; }
-function classNode(root, name){ if (!root) return null; return root.querySelector('[class~="' + name + '"]'); }
+function classNode(root, name, prefix){
+  if (!root) return null;
+  if (!prefix) return root.querySelector('[class~="' + name + '"]');
+  const token = prefix + '_' + name;
+  for (const el of Array.from(root.querySelectorAll('[class]'))) if (el.classList.contains(token)) return el;
+  return null;
+}
+function classAll(root, name, prefix){
+  if (!root) return [];
+  if (!prefix) return Array.from(root.querySelectorAll('[class~="' + name + '"]'));
+  const token = prefix + '_' + name;
+  return Array.from(root.querySelectorAll('[class]')).filter(function(el){ return el.classList.contains(token); });
+}
+/* Prefer the exact 0.3 markup first. On 0.4, require the expanded sidebar's recognizable parts so an unrelated root class cannot be mistaken for it. */
+function findHostSidebarRoot(){
+  const legacy = document.querySelector('[class~="wtg9ga_root"]:not([role="dialog"])') || document.querySelector('[class~="wtg9ga_root"]');
+  if (legacy) return { root: legacy, prefix: 'wtg9ga' };
+  let fallback = null;
+  const needed = ['logoRow', 'scrollRegion', 'scrollArea', 'panelList', 'footArea', 'footerActions', 'settingsArea'];
+  for (const el of Array.from(document.querySelectorAll('[class]'))) {
+    for (let i = 0; i < el.classList.length; i++) {
+      const token = el.classList[i]; if (!token.endsWith('_root') || token === '_root') continue;
+      const prefix = token.slice(0, -5);
+      if (!needed.every(function(name){ return classNode(el, name, prefix); })) continue;
+      if (el.getAttribute('role') !== 'dialog') return { root: el, prefix: prefix };
+      if (!fallback) fallback = { root: el, prefix: prefix };
+      break;
+    }
+  }
+  return fallback;
+}
+function settingsClassPrefix(panel){
+  const candidates = [];
+  const own = classPrefixFor(panel, 'panel'); if (own) candidates.push(own);
+  for (const el of Array.from(panel.querySelectorAll('[class]'))) { const p = classPrefixFor(el, 'navList'); if (p && candidates.indexOf(p) < 0) candidates.push(p); }
+  for (const prefix of candidates) if (['navList', 'nav', 'header', 'actions'].every(function(name){ return classNode(panel, name, prefix); })) return prefix;
+  return '';
+}
 function actionableIn(boundary){
   if (!boundary) return [];
   const all = Array.from(boundary.querySelectorAll('button, a[href], [role="button"]'));
@@ -65,29 +102,33 @@ function actionableIn(boundary){
 function collectNative(ctrl){
   const out = { sidebar: { ok:false, entries: [], map: {}, seen:{} }, settings: { ok:false, open:false, entries: [], map: {}, seen:{} } };
   const warnings = [];
-  const root = document.querySelector('[class~="wtg9ga_root"]:not([role="dialog"])') || document.querySelector('[class~="wtg9ga_root"]');
+  const foundRoot = findHostSidebarRoot();
+  const root = foundRoot && foundRoot.root;
   out.sidebar.root = root || null;
-  if (!root) { warnings.push(t('regionSidebarRoot')); }
+  if (!root) warnings.push(t('regionSidebarRoot'));
   else {
-    const s = out.sidebar;
-    s.logoRow = classNode(root, 'wtg9ga_logoRow'); s.scrollRegion = classNode(root, 'wtg9ga_scrollRegion'); s.scrollArea = classNode(root, 'wtg9ga_scrollArea'); s.panelList = classNode(root, 'wtg9ga_panelList'); s.footArea = classNode(root, 'wtg9ga_footArea'); s.footerActions = classNode(root, 'wtg9ga_footerActions'); s.settingsArea = classNode(root, 'wtg9ga_settingsArea'); s.regionArea = classNode(root, 'wtg9ga_regionArea'); s.newSessionRow = classNode(root, 'wtg9ga_newSessionRow');
-    s.collapsed = root.classList.contains('wtg9ga_collapsed');
+    const s = out.sidebar; s.prefix = foundRoot.prefix; s.drawer = root.getAttribute('role') === 'dialog'; s.hostFrame = findHostGridFrame(root);
+    s.logoRow = classNode(root, 'logoRow', s.prefix); s.scrollRegion = classNode(root, 'scrollRegion', s.prefix); s.scrollArea = classNode(root, 'scrollArea', s.prefix); s.panelList = classNode(root, 'panelList', s.prefix); s.footArea = classNode(root, 'footArea', s.prefix); s.footerActions = classNode(root, 'footerActions', s.prefix); s.settingsArea = classNode(root, 'settingsArea', s.prefix); s.regionArea = classNode(root, 'regionArea', s.prefix); s.newSessionRow = classNode(root, 'newSessionRow', s.prefix);
+    s.collapsed = root.classList.contains(s.prefix + '_collapsed');
+    /* Supplemental styles use our own marker, so a new host hash never requires a new stylesheet. */
+    for (const marked of Array.from(document.querySelectorAll('.dx-host-collapsed'))) if (marked !== root || !s.collapsed) marked.classList.remove('dx-host-collapsed');
+    root.classList.toggle('dx-host-collapsed', !!s.collapsed);
     const essential = [s.logoRow, s.scrollRegion, s.scrollArea, s.panelList, s.footArea, s.footerActions, s.settingsArea];
     if (essential.some(function(n){ return !n; })) warnings.push(t('regionSidebarParts'));
     else {
       s.ok = true;
-      const brand = classNode(s.logoRow, 'wtg9ga_brand');
+      const brand = classNode(s.logoRow, 'brand', s.prefix);
       if (brand) { const m = pushMeta(s, 'top:brand', t('entryBrand'), brand, 'top'); m.kind = 'brand'; m.box = 'logo'; }
       let toggle = s.logoRow.querySelector('[data-sidebar-toggle]'); if (toggle && !toggle.matches('button,a,[role="button"]')) toggle = toggle.closest('button') || toggle;
       if (toggle && s.logoRow.contains(toggle)) { const m = pushMeta(s, 'top:toggle', nodeLabel(toggle) || '收起 / 展开侧栏', toggle, 'top'); m.kind = 'toggle'; m.box = 'logo'; }
       if (s.newSessionRow) { for (const el of actionableIn(s.newSessionRow)) { const lbl = nodeLabel(el); const id = stableEntryId(s, 'new:', lbl, el); const m = pushMeta(s, id, lbl, el, 'top'); m.kind = 'action'; m.box = 'new'; } }
-      for (const pe of Array.from(s.panelList.querySelectorAll('[class~="wtg9ga_panelEntry"]'))) {
+      for (const pe of classAll(s.panelList, 'panelEntry', s.prefix)) {
         if (pe.closest('.dx-owned')) continue;
-        const row = pe.querySelector('button[class~="wtg9ga_panelRow"]') || pe.querySelector('button'); if (!row) continue;
-        const lbl = nodeLabel(row); const id = stableEntryId(s, 'panel:', lbl, row, classNode(pe, 'wtg9ga_panelGlyph')); const m = pushMeta(s, id, lbl, pe, 'main'); m.kind = 'panel'; m.row = row;
+        const row = classNode(pe, 'panelRow', s.prefix) || pe.querySelector('button'); if (!row) continue;
+        const lbl = nodeLabel(row); const id = stableEntryId(s, 'panel:', lbl, row, classNode(pe, 'panelGlyph', s.prefix)); const m = pushMeta(s, id, lbl, pe, 'main'); m.kind = 'panel'; m.row = row;
       }
       const moreBtn = s.panelList.querySelector('button[aria-haspopup="menu"]');
-      if (moreBtn) { const anchor = moreBtn.closest('[class~="wtg9ga_moreAnchor"]') || moreBtn; const m = pushMeta(s, 'panel:more', nodeLabel(moreBtn), anchor, 'main'); m.kind = 'more'; m.row = moreBtn; }
+      if (moreBtn) { const anchor = moreBtn.closest('[class~="' + s.prefix + '_moreAnchor"]') || moreBtn; const m = pushMeta(s, 'panel:more', nodeLabel(moreBtn), anchor, 'main'); m.kind = 'more'; m.row = moreBtn; }
       if (s.regionArea) { const m = pushMeta(s, 'area:workspaces', t('entryWorkspaces'), s.regionArea, 'main'); m.kind = 'region'; }
       for (const el of actionableIn(s.footerActions)) { const lbl = nodeLabel(el); const id = stableEntryId(s, 'foot:', lbl, el); const m = pushMeta(s, id, lbl, el, 'footer'); m.kind = 'action'; m.box = 'foot'; }
       for (const el of actionableIn(s.settingsArea)) { const lbl = nodeLabel(el); const id = stableEntryId(s, 'set:', lbl, el); const m = pushMeta(s, id, lbl, el, 'settings'); m.kind = 'action'; m.box = 'foot'; }
@@ -96,11 +137,15 @@ function collectNative(ctrl){
   const panel = document.querySelector('[role="dialog"][data-shortcut-modal="settings"]');
   out.settings.panel = panel || null; out.settings.open = !!panel;
   if (panel) {
-    const s = out.settings; s.navList = classNode(panel, 'AnXs9G_navList'); s.nav = classNode(panel, 'AnXs9G_nav'); s.header = classNode(panel, 'AnXs9G_header'); s.actions = classNode(panel, 'AnXs9G_actions'); s.overlay = classNode(panel, 'AnXs9G_overlay');
+    const s = out.settings; s.prefix = settingsClassPrefix(panel);
+    if (s.prefix) {
+      s.navList = classNode(panel, 'navList', s.prefix); s.nav = classNode(panel, 'nav', s.prefix); s.header = classNode(panel, 'header', s.prefix); s.actions = classNode(panel, 'actions', s.prefix); s.overlay = classNode(panel, 'overlay', s.prefix);
+      if (!s.overlay) { let outer = panel.parentElement; while (outer && outer !== document.body && outer !== document.documentElement) { if (outer.classList && outer.classList.contains(s.prefix + '_overlay')) { s.overlay = outer; break; } outer = outer.parentElement; } }
+    }
     if (!s.navList || !s.nav || !s.header || !s.actions) warnings.push(t('regionSettingsPanel'));
     else {
-      s.cells = Array.from(s.navList.querySelectorAll('button[class~="AnXs9G_navCell"]'));
-      if (!s.cells.length) warnings.push(t('regionSettingsPanel')); else { s.ok = true; for (const cell of s.cells) { const lblNode = classNode(cell, 'AnXs9G_navLabel'); const lbl = (lblNode ? lblNode.textContent : nodeLabel(cell)).replace(/\s+/g, ' ').trim(); let own = cell.hasAttribute('data-dx-own-page'); /* The host renders this row from our settings.section registration; the row itself is not ours. Its live localized label identifies it. */ if (!own && lbl === t('nav')) { cell.setAttribute('data-dx-own-page', 'true'); own = true; } const id = own ? SELF_PAGE_TOKEN : stableEntryId(s, 'nav:', lbl, cell, classNode(cell, 'AnXs9G_navIcon')); const m = pushMeta(s, id, lbl, cell, 'main'); m.kind = 'cell'; m.own = own; } }
+      s.cells = classAll(s.navList, 'navCell', s.prefix);
+      if (!s.cells.length) warnings.push(t('regionSettingsPanel')); else { s.ok = true; for (const cell of s.cells) { const lblNode = classNode(cell, 'navLabel', s.prefix); const lbl = (lblNode ? lblNode.textContent : nodeLabel(cell)).replace(/\s+/g, ' ').trim(); let own = cell.hasAttribute('data-dx-own-page'); /* The host renders this row from our settings.section registration; the row itself is not ours. Its live localized label identifies it. */ if (!own && lbl === t('nav')) { cell.setAttribute('data-dx-own-page', 'true'); own = true; } const id = own ? SELF_PAGE_TOKEN : stableEntryId(s, 'nav:', lbl, cell, classNode(cell, 'navIcon', s.prefix)); const m = pushMeta(s, id, lbl, cell, 'main'); m.kind = 'cell'; m.own = own; } }
     }
   }
   ctrl.warnings = warnings; ctrl.sidebar = out.sidebar; ctrl.settings = out.settings;
@@ -399,5 +444,5 @@ function renderAll(ctrl){
     clearNativeProps(ctrl); captureHostWidth(ctrl); applySidebarNative(ctrl); applyWidth(ctrl); applySettingsNative(ctrl); syncEditingClass(ctrl);
     if (fixed) showToast(ctrl, t('zoneDrawerFixed'));
     mountFinishBar(ctrl, ctrl.sidebar); mountSettingsFinishBar(ctrl, ctrl.settings); updateConfigPage(ctrl);
-  } catch (e) { dxWarn('render', e); } finally { ctrl.rendering = false; observeHost(ctrl); }
+  } catch (e) { dxWarn('render', e); } finally { ctrl.rendering = false; observeHost(ctrl); watchHostGrid(ctrl, ctrl.sidebar); }
 }
