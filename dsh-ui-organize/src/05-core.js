@@ -12,6 +12,60 @@ function syncEditingClass(ctrl, forceOff){
     const st = ctrl.settings && ctrl.settings.ok && ctrl.settings.open ? ctrl.settings.panel : null; if (st) st.classList.toggle('dx-editing', !forceOff && isEditing(ctrl, 'settings'));
   } catch (_) {}
 }
+const SETTINGS_DIALOG_SELECTOR = '[role="dialog"][data-shortcut-modal="settings"]';
+/* Watch the native controls this plugin reads or rearranges, not the whole application. These are the sidebar containers whose child lists or nested actions determine its entries. */
+const SIDEBAR_WATCH_SUBTREE = ['logoRow', 'newSessionRow', 'panelList', 'footerActions', 'settingsArea'];
+/* Register one node for the host observer. Containers this plugin manages are watched inside; only direct child changes are needed on their ancestors to notice replacement. */
+function addHostWatchTarget(targets, node, scope, subtree){
+  if (!node || node.nodeType !== 1 || !node.isConnected) return;
+  const previous = targets.get(node);
+  targets.set(node, { scope: previous && previous.scope === 'managed' || scope === 'managed' ? 'managed' : 'anchor', subtree: !!(subtree || (previous && previous.subtree)) });
+}
+function addHostWatchWithin(targets, node, subtree, boundary){
+  addHostWatchTarget(targets, node, 'managed', subtree);
+  for (let parent = node.parentElement; parent; parent = parent.parentElement) addHostWatchTarget(targets, parent, boundary && boundary.contains(parent) ? 'managed' : 'anchor', false);
+}
+function hostObservationTargets(ctrl){
+  const targets = new Map(), body = document.body;
+  if (!body) return targets;
+  addHostWatchTarget(targets, body, 'anchor', false);
+  addHostWatchTarget(targets, document.documentElement, 'anchor', false);
+  const sidebar = ctrl.sidebar;
+  if (sidebar && sidebar.root && sidebar.root.isConnected) {
+    const root = sidebar.root;
+    addHostWatchTarget(targets, root, 'managed', false);
+    for (let parent = root.parentElement; parent; parent = parent.parentElement) addHostWatchTarget(targets, parent, 'anchor', false);
+    for (const part of SIDEBAR_WATCH_SUBTREE) if (sidebar[part] && sidebar[part].isConnected) addHostWatchWithin(targets, sidebar[part], true, root);
+    /* The workspace area is one entry. Watch its parent for the area being added, removed or replaced; its own session activity is deliberately outside the watch. */
+    const area = sidebar.regionArea;
+    if (area && area.parentElement && area.parentElement.isConnected) addHostWatchWithin(targets, area.parentElement, false, root);
+  }
+  const settings = ctrl.settings;
+  if (settings && settings.open && settings.panel && settings.panel.isConnected) {
+    const boundary = settings.overlay || settings.panel;
+    if (settings.ok && settings.navList) {
+      addHostWatchWithin(targets, settings.navList, true, boundary);
+      /* The header and actions can be replaced independently. Watch their direct children so a newly rendered gear is reattached, not the page content below options. */
+      for (const node of [settings.actions, settings.header, settings.nav, settings.panel]) if (node && node.isConnected) addHostWatchWithin(targets, node, false, boundary);
+    } else {
+      /* The dialog has mounted but its CSS-module prefix is not known yet. Use the subtree only while it is incomplete. */
+      addHostWatchWithin(targets, settings.panel, true, boundary);
+    }
+  }
+  /* The desktop host portals Settings straight into body as an empty layer followed by its overlay. Watch that layer only when it is created; the dialog itself is bound on the next render. */
+  const fixtureMount = document.getElementById('settings-root'); if (fixtureMount) addHostWatchTarget(targets, fixtureMount, 'managed', false);
+  /* Until the sidebar is first found, or while the host is rebuilding it, a bounded startup watch is required to discover it. It ends as soon as the root is bound. */
+  if (!sidebar || !sidebar.root || !sidebar.root.isConnected) addHostWatchTarget(targets, body, 'anchor', true);
+  return targets;
+}
+function hostAnchorRecordRelevant(rec, ctrl){
+  const oldRoot = ctrl.sidebar && ctrl.sidebar.root, oldPanel = ctrl.settings && ctrl.settings.panel;
+  const containsOld = function(node, old){ return !!old && !!node.contains && node.contains(old); };
+  const hasSettings = function(node){ return (node.matches && node.matches(SETTINGS_DIALOG_SELECTOR)) || !!(node.querySelector && node.querySelector(SETTINGS_DIALOG_SELECTOR)); };
+  for (const node of Array.from(rec.removedNodes || [])) if (node.nodeType === 1 && (containsOld(node, oldRoot) || containsOld(node, oldPanel))) return true;
+  for (const node of Array.from(rec.addedNodes || [])) if (node.nodeType === 1 && (hasSettings(node) || containsOld(node, oldRoot))) return true;
+  return false;
+}
 function createController(locale){
   localeApi = locale || null; injectStyles();
   const ctrl = { state: loadState(), sessions: { sidebar: { on: false, draft: null, dirty: false }, settings: { on: false, draft: null, dirty: false } }, activeModal: null, configHost: null, warnings: [], boundNative: new Set(), ownedNodes: [], hiddenOpen: {sidebar:false, settings:false}, menuEl: null, menuCleanup: null, toastEl: null, toastTimer: null, needsConfigRefresh: false, disposed: false, rendering: false };
@@ -24,14 +78,32 @@ function createController(locale){
       if (target && target.closest && target.closest('.dx-owned,.dx-toolbar,.dx-toast,.dx-menu,.dx-mask,.dx-config,.dx-config-mount')) continue;
       const nodes = Array.from(rec.addedNodes || []).concat(Array.from(rec.removedNodes || []));
       if (nodes.length && nodes.every(ownBox)) continue;
-      scheduleRender(ctrl); return;
+      /* Portal layers are created empty and then receive their content. Bind only the new layer and its direct children; never the portal's contents as a whole. */
+      const portalTarget = rec.target && rec.target.nodeType === 1 && rec.target.matches('[data-document-portal]');
+      if (portalTarget || nodes.some(function(node){ return node.nodeType === 1 && node.matches('[data-document-portal]'); })) {
+        const layers = portalTarget ? [rec.target] : nodes.filter(function(node){ return node.nodeType === 1 && node.matches('[data-document-portal]'); });
+        for (const layer of layers) for (const node of [layer].concat(Array.from(layer.children || []))) {
+          if (!node.isConnected || !ctrl.hostWatchTargets || ctrl.hostWatchTargets.has(node)) continue;
+          try { ctrl.observer.observe(node, { childList: true }); ctrl.hostWatchTargets.set(node, { scope: 'anchor', subtree: false }); } catch (_) {}
+        }
+      }
+      const watch = ctrl.hostWatchTargets && ctrl.hostWatchTargets.get(rec.target);
+      if (watch && watch.scope === 'managed') { scheduleRender(ctrl); return; }
+      const sidebar = ctrl.sidebar;
+      /* Discovery is the only broad phase. Once the native root is bound, notifications from outside the managed controls are ignored. */
+      if (!sidebar || !sidebar.root || !sidebar.root.isConnected) { scheduleRender(ctrl); return; }
+      if (hostAnchorRecordRelevant(rec, ctrl)) { scheduleRender(ctrl); return; }
     }
   });
   return ctrl;
 }
 function observeHost(ctrl){
   if (ctrl.disposed || ctrl.rendering || !document.body) return;
-  try { ctrl.observer.disconnect(); ctrl.observer.observe(document.body, { childList: true, subtree: true }); } catch (e) { dxWarn('observe', e); }
+  try {
+    ctrl.observer.disconnect();
+    ctrl.hostWatchTargets = hostObservationTargets(ctrl);
+    for (const [target, meta] of ctrl.hostWatchTargets) ctrl.observer.observe(target, { childList: true, subtree: meta.subtree });
+  } catch (e) { dxWarn('observe', e); }
 }
 function scheduleRender(ctrl){
   if (ctrl.disposed || ctrl.raf || ctrl.widthDragging) return;
@@ -53,14 +125,13 @@ function classNode(root, name, prefix){
   if (!root) return null;
   if (!prefix) return root.querySelector('[class~="' + name + '"]');
   const token = prefix + '_' + name;
-  for (const el of Array.from(root.querySelectorAll('[class]'))) if (el.classList.contains(token)) return el;
-  return null;
+  return root.querySelector('[class~="' + token + '"]');
 }
 function classAll(root, name, prefix){
   if (!root) return [];
   if (!prefix) return Array.from(root.querySelectorAll('[class~="' + name + '"]'));
   const token = prefix + '_' + name;
-  return Array.from(root.querySelectorAll('[class]')).filter(function(el){ return el.classList.contains(token); });
+  return Array.from(root.querySelectorAll('[class~="' + token + '"]'));
 }
 /* Prefer the exact 0.3 markup first. On 0.4, require the expanded sidebar's recognizable parts so an unrelated root class cannot be mistaken for it. */
 function findHostSidebarRoot(){

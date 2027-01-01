@@ -329,6 +329,8 @@ const HOST_FRAME_ATTR = 'data-dx-host-frame';
 const HOST_FRAME_VALUE = 'dx-organize-custom';
 const HOST_WIDTH_ATTR = 'data-dx-host-width';
 function clearHostGrid(ctrl){
+  /* Most users keep the host width. After the initial cleanup there is nothing to remove until a custom width is active. */
+  if (ctrl.hostGridActive === false && !ctrl.gridStyle) return;
   ctrl.hostGridActive = false; ctrl.hostGridFrame = null;
   for (const node of Array.from(document.querySelectorAll('[' + HOST_FRAME_ATTR + '="' + HOST_FRAME_VALUE + '"]'))) { try { node.removeAttribute(HOST_FRAME_ATTR); } catch (_) {} }
   for (const node of Array.from(document.querySelectorAll('[' + HOST_WIDTH_ATTR + ']'))) { try { node.removeAttribute(HOST_WIDTH_ATTR); } catch (_) {} }

@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.1 — 2027-01-01
+
+Performance fix for UI Organize. Published through the repository's GitHub Actions trusted-publishing workflow.
+
+- Limit host change notifications to the managed sidebar and Settings structures and the anchors needed to notice their replacement. Chat activity, workspace updates and Settings page content no longer wake the organizer. Late-mounted Settings portals, closing and reopening Settings, and replacements of native entries are still picked up.
+- Find known host elements with native class-token selectors instead of scanning every classed descendant for each lookup. Skip width cleanup queries while no custom width is active.
+- Validation: the offline suite passes 32 groups, including six host-mutation checks covering quiet unrelated updates and live adoption of managed changes in legacy and target host fixtures. These tests run in jsdom; desktop frame rate and CPU use were not measured as part of the suite.
+
 ## 1.1.0 — 2026-12-31
 
 Compatibility update for DeepSeek Harness 0.4. Published through the repository's GitHub Actions trusted-publishing workflow.
